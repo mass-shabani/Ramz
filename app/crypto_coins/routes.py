@@ -1273,9 +1273,20 @@ def register_routes(
 
     # ----------------------------------------------------------
     # POST /crypto/coins/partials/settings
+    # POST /settings/crypto/coins/partials/settings  (TASK 79.7.4b)
     # ----------------------------------------------------------
+    # Both URLs route to the same handler. The second one is the
+    # canonical URL for the account_settings extension (TASK 79.7.4b)
+    # and follows the /settings/crypto/... convention of
+    # crypto_providers. The first is kept for backward compatibility
+    # (existing bookmarks, presence heartbeat registration from 79.8,
+    # and any client that hard-coded the old path).
     @http_api.post(
         "/crypto/coins/partials/settings",
+        response_class=http_api.HTMLResponse,
+    )
+    @http_api.post(
+        "/settings/crypto/coins/partials/settings",
         response_class=http_api.HTMLResponse,
     )
     async def coins_partial_settings(request: http_api.Request):

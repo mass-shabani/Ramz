@@ -595,14 +595,22 @@ INSERT OR IGNORE INTO form_access (role_id, form_id, level) VALUES
 -- system-admin: intentionally no grants (reserved role)
 
 -- 10.7 Crypto Grants
--- Design:
---   • user: read-only (coins + charts).
---   • up-user and above: + favorites, chart settings, credentials.
+-- Design (TASK 79.7.4c + 79.7.4d):
+--   • limit-user, user: read-only coins + favorite (the Markets
+--     page and Coin Settings are user-facing surfaces available to
+--     every authenticated user).
+--   • user also gets charts.view (read-only chart).
+--   • up-user and above: + chart settings, credentials.
 --   • crypto.trade.execute: intentionally NOT granted yet
 --     (will be granted when crypto_trading module lands).
 INSERT OR IGNORE INTO form_access (role_id, form_id, level) VALUES
--- user: read-only
+-- limit-user (coins only — Markets page + Coin Settings)
+('limit-user',  'crypto.coins.view',          1),
+('limit-user',  'crypto.coins.favorite',      1),
+
+-- user (coins + read-only charts)
 ('user',        'crypto.coins.view',          1),
+('user',        'crypto.coins.favorite',      1),
 ('user',        'crypto.charts.view',         1),
 
 -- up-user
@@ -645,4 +653,5 @@ INSERT OR IGNORE INTO form_access (role_id, form_id, level) VALUES
 --   -- expect: 6
 --
 --   SELECT COUNT(*) FROM form_access WHERE form_id LIKE 'crypto.%';
---   -- expect: 22
+--   -- expect: 25  (up from 22 after TASK 79.7.4c/79.7.4d:
+--   --   added limit-user×2, user×1)

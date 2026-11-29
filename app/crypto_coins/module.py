@@ -161,10 +161,23 @@ class CryptoCoinsModule(IModule):
                     "/crypto/coins/partials/settings",
                     "/static/crypto_coins/js/presence.js",
                 )
+                # TASK 79.7.4b: same two scripts for the account
+                # settings URL. content-container matches by
+                # pathname, so both URLs get the identical loading
+                # behavior (settings logic + presence heartbeat).
+                component_service.register_content_script(
+                    "/settings/crypto/coins/partials/settings",
+                    "/static/crypto_coins/js/coins_settings.js",
+                )
+                component_service.register_content_script(
+                    "/settings/crypto/coins/partials/settings",
+                    "/static/crypto_coins/js/presence.js",
+                )
                 if logger:
                     logger.log(
                         "crypto_coins content scripts registered "
-                        "(list, settings, top-coins-widget, presence)",
+                        "(list, settings, top-coins-widget, presence, "
+                        "settings-account)",
                         tag="crypto_coins",
                     )
             except Exception as exc:
@@ -203,19 +216,19 @@ class CryptoCoinsModule(IModule):
                     '</svg>'
                 )
 
-                # TASK 79.7.3: "Crypto Coins" sidebar item removed.
-                # The hardcoded "Markets" menu item in panel_layout.html
-                # now navigates to /crypto/coins/partials/list. The
-                # coins_icon variable below is retained for potential
-                # future registration contexts; it is currently unused.
+                # TASK 79.7.4b: Coin Settings moved from the panel
+                # sidebar to the account settings page (group
+                # "Crypto Settings"). The URL uses the
+                # /settings/crypto/coins/ convention so it aligns
+                # with crypto_providers.
                 component_service.register_extension(
-                    "ui.sidebar.items",
+                    "ui.account_setting.sections",
                     {
+                        "id":       "coin-settings",
                         "label":    "Coin Settings",
-                        "endpoint": "/crypto/coins/partials/settings",
+                        "endpoint": "/settings/crypto/coins/partials/settings",
                         "icon":     settings_icon,
-                        "order":    110,
-                        "group":    "Crypto",
+                        "group":    "Crypto Settings",
                     },
                     "crypto.coins.favorite",
                     "crypto_coins",

@@ -231,6 +231,28 @@ def register_routes(
                         level="WARNING", tag="settings",
                     )
 
+        # TASK 79.7.4a — Group extension sections for the sidebar.
+        # Items without an explicit `group` fall back to
+        # "Connected Services" so existing registrations (e.g.
+        # crypto_providers) keep their current placement without any
+        # change on their side. Insertion order is preserved within
+        # each group.
+        try:
+            _sections = (context.get("ui_extensions") or {}).get(
+                "ui.account_setting.sections"
+            ) or []
+            _grouped = {}
+            for _item in _sections:
+                if not isinstance(_item, dict):
+                    continue
+                _g = _item.get("group") or "Connected Services"
+                if not isinstance(_g, str) or not _g.strip():
+                    _g = "Connected Services"
+                _grouped.setdefault(_g, []).append(_item)
+            context["extension_sections_grouped"] = _grouped
+        except Exception:
+            context["extension_sections_grouped"] = {}
+
         # Built-in sections
         VALID_SECTIONS = {
             "personal", "contact", "password", "twofa",
