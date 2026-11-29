@@ -203,18 +203,11 @@ class CryptoCoinsModule(IModule):
                     '</svg>'
                 )
 
-                component_service.register_extension(
-                    "ui.sidebar.items",
-                    {
-                        "label":    "Crypto Coins",
-                        "endpoint": "/crypto/coins/partials/list",
-                        "icon":     coins_icon,
-                        "order":    100,
-                        "group":    "Crypto",
-                    },
-                    "crypto.coins.view",
-                    "crypto_coins",
-                )
+                # TASK 79.7.3: "Crypto Coins" sidebar item removed.
+                # The hardcoded "Markets" menu item in panel_layout.html
+                # now navigates to /crypto/coins/partials/list. The
+                # coins_icon variable below is retained for potential
+                # future registration contexts; it is currently unused.
                 component_service.register_extension(
                     "ui.sidebar.items",
                     {
