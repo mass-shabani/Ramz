@@ -222,29 +222,30 @@ class CryptoCoinsModule(IModule):
                 # /settings/crypto/coins/ convention so it aligns
                 # with crypto_providers.
                 component_service.register_extension(
-                    "ui.account_setting.sections",
-                    {
+                    point="ui.account_setting.sections",
+                    data={
                         "id":       "coin-settings",
                         "label":    "Coin Settings",
                         "endpoint": "/settings/crypto/coins/partials/settings",
                         "icon":     settings_icon,
                         "group":    "Crypto Settings",
                     },
-                    "crypto.coins.favorite",
-                    "crypto_coins",
+                    form_id="crypto.coins.favorite",
+                    order=120,
+                    module_name="crypto_coins",
                 )
                 component_service.register_extension(
-                    "ui.dashboard.widgets",
-                    {
+                    point="ui.dashboard.widgets",
+                    data={
                         "html":  (
                             '<top-coins-widget '
                             'endpoint="/crypto/coins/api/summary">'
                             '</top-coins-widget>'
                         ),
-                        "order": 10,
                     },
-                    "crypto.coins.view",
-                    "crypto_coins",
+                    form_id="crypto.coins.view",
+                    order=10,
+                    module_name="crypto_coins",
                 )
                 if logger:
                     logger.log(
