@@ -240,20 +240,29 @@ class NobitexProvider(BaseCryptoProvider):
         if volume is None:
             volume = self._parse_decimal(entry.get("volumeDst"))
 
-        return ProviderCoin(
-            canonical=canonical,
-            provider=PROVIDER_NAME,
-            symbol=canonical_to_symbol(canonical),
-            quote=quote,
-            price=price,
-            change_24h=change,
-            volume_24h=volume,
-            high_24h=high,
-            low_24h=low,
-            name=None,
-            icon_url=None,
-            updated_at=datetime.utcnow(),
-        )
+    # TASK 79.9.1 — populate the extensible changes dict.
+    # Nobitex exposes only the 24h change (dayChange). Future
+    # timeframes (1h, 7d, ...) will be added here when the
+    # corresponding Nobitex endpoint is wired in.
+    changes: dict = {}
+    if change is not None:
+        changes["24h"] = change
+
+    return ProviderCoin(
+        canonical=canonical,
+        provider=PROVIDER_NAME,
+        symbol=canonical_to_symbol(canonical),
+        quote=quote,
+        price=price,
+        change_24h=change,
+        volume_24h=volume,
+        high_24h=high,
+        low_24h=low,
+        name=None,
+        icon_url=None,
+        updated_at=datetime.utcnow(),
+        changes=changes,
+    )
 
     @staticmethod
     def _parse_decimal(value) -> Optional[Decimal]:

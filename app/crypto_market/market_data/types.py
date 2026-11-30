@@ -56,6 +56,10 @@ class ProviderPrice:
     change_24h: Optional[float]   = None
     volume_24h: Optional[Decimal] = None
     updated_at: Optional[datetime] = None
+    # TASK 79.9.1 — timeframe → percent change (currently only "24h").
+    # See ProviderCoin.changes in interfaces.py for the design note.
+    # Consumers must iterate this dict, not hard-code "24h".
+    changes:    dict[str, Optional[float]] = field(default_factory=dict)
 
 
 @dataclass
@@ -113,6 +117,17 @@ class CoinData:
 
     sources:    list[str]           = field(default_factory=list)
     updated_at: Optional[datetime]  = None
+
+    # TASK 79.9.1 — per-provider, per-timeframe percent change.
+    # Shape: {provider: {timeframe: percent}}
+    # Example: {"nobitex": {"24h": 2.35}, "coingecko": {"24h": 2.40}}
+    #
+    # Empty dict means no provider reported a change for this coin
+    # (e.g. FX-only rows, or a provider that does not expose change).
+    # Consumers MUST iterate timeframe keys rather than hard-code
+    # "24h" — future timeframes ("1h", "7d", "30d", "90d", "120d")
+    # will land here without any type change.
+    changes:    dict[str, dict[str, Optional[float]]] = field(default_factory=dict)
 
 
 __all__ = ["ProviderPrice", "CoinData"]

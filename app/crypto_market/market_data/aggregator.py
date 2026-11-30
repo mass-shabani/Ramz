@@ -160,15 +160,16 @@ class Aggregator:
         sources: set[str] = set()
         latest_updated_at: Optional[datetime] = None
 
-        for pc in rows:
-            provider_prices[pc.provider].append(ProviderPrice(
-                provider=pc.provider,
-                quote=pc.quote,
-                price=pc.price,
-                change_24h=pc.change_24h,
-                volume_24h=pc.volume_24h,
-                updated_at=pc.updated_at,
-            ))
+    for pc in rows:
+        provider_prices[pc.provider].append(ProviderPrice(
+            provider=pc.provider,
+            quote=pc.quote,
+            price=pc.price,
+            change_24h=pc.change_24h,
+            volume_24h=pc.volume_24h,
+            updated_at=pc.updated_at,
+            changes=dict(pc.changes or {}),
+        ))
             if pc.provider:
                 sources.add(pc.provider)
             if pc.updated_at is not None:
@@ -203,21 +204,41 @@ class Aggregator:
         # --- 6. available_quotes (sorted, JSON-friendly) ---
         available_quotes = sorted(reference_prices.keys())
 
-        # --- 7. Metadata (best-effort from any row) ---
-        name, icon_url = self._pick_metadata(rows)
+    # --- 7. Metadata (best-effort from any row) ---
+    name, icon_url = self._pick_metadata(rows)
 
-        return CoinData(
-            canonical=canonical,
-            provider_prices=dict(provider_prices),
-            reference_prices=reference_prices,
-            price_dispersion_pct=price_dispersion_pct,
-            available_quotes=available_quotes,
-            name=name,
-            symbol_display=canonical,
-            icon_url=icon_url,
-            sources=sorted(sources),
-            updated_at=latest_updated_at,
-        )
+    # --- 7b. Changes (per-provider, per-timeframe) ---
+    # Shape: {provider: {timeframe: percent}}.
+    # Preserve every timeframe a provider reported, but skip
+    # empty per-provider dicts so consumers can distinguish
+    # "provider did not report any change" from "reported zero".
+    changes_by_provider: dict[str, dict[str, Optional[float]]] = {}
+    for pc in rows:
+        provider = pc.provider
+        pc_changes = pc.changes or {}
+        if not pc_changes:
+            continue
+        bucket = changes_by_provider.setdefault(provider, {})
+        for tf, pct in pc_changes.items():
+            if not isinstance(tf, str) or not tf:
+                continue
+            # First non-None wins per (provider, timeframe).
+            if tf not in bucket or bucket[tf] is None:
+                bucket[tf] = pct
+
+    return CoinData(
+        canonical=canonical,
+        provider_prices=dict(provider_prices),
+        reference_prices=reference_prices,
+        price_dispersion_pct=price_dispersion_pct,
+        available_quotes=available_quotes,
+        name=name,
+        symbol_display=canonical,
+        icon_url=icon_url,
+        sources=sorted(sources),
+        updated_at=latest_updated_at,
+        changes=changes_by_provider,
+    )
 
     # ----------------------------------------------------------
     # Metadata

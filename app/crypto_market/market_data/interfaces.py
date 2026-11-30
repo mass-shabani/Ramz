@@ -91,6 +91,17 @@ class ProviderCoin:
     icon_url:   Optional[str]     = None
     updated_at: Optional[datetime] = None
     extra:      dict = field(default_factory=dict)
+    # TASK 79.9.1 — timeframe → percent change.
+    # Currently only "24h" is populated (Nobitex: dayChange,
+    # CoinGecko: price_change_percentage_24h). Future timeframes
+    # ("1h", "7d", "30d", "90d", "120d") will be added here without
+    # touching any consumer — consumers must always iterate this
+    # dict rather than hard-code "24h".
+    #
+    # `change_24h` above is kept as a deprecated single-value alias
+    # for backward compatibility; new code should read
+    # `changes.get("24h")` instead.
+    changes:    dict[str, Optional[float]] = field(default_factory=dict)
 
 
 @dataclass

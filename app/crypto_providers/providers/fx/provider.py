@@ -129,20 +129,24 @@ class FxProvider(BaseCryptoProvider):
         now = datetime.utcnow()
         result: list[ProviderCoin] = []
         for currency, rate in rates.items():
-            result.append(ProviderCoin(
-                canonical=currency,
-                provider=PROVIDER_NAME,
-                symbol=currency.lower(),
-                quote="RLS",
-                price=rate,
-                change_24h=None,
-                volume_24h=None,
-                high_24h=None,
-                low_24h=None,
-                name=None,
-                icon_url=None,
-                updated_at=now,
-            ))
+        result.append(ProviderCoin(
+            canonical=currency,
+            provider=PROVIDER_NAME,
+            symbol=currency.lower(),
+            quote="RLS",
+            price=rate,
+            change_24h=None,
+            volume_24h=None,
+            high_24h=None,
+            low_24h=None,
+            name=None,
+            icon_url=None,
+            updated_at=now,
+            # FX sources do not report change percentages.
+            # An empty dict (vs None) signals "no data" to the
+            # aggregator without ambiguous typing.
+            changes={},
+        ))
         return result
 
     async def fetch_klines(

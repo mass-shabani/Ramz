@@ -448,11 +448,24 @@ def _serialize_decimal(value) -> Optional[str]:
 
 def _serialize_provider_price(pp) -> dict:
     """Serialize a ProviderPrice to a JSON-safe dict."""
+    # TASK 79.9.1 — expose the extensible changes dict. The
+    # legacy single-value `change_24h` is kept for backward
+    # compatibility; consumers that want future timeframes
+    # should read `changes`.
+    raw_changes = getattr(pp, "changes", None) or {}
+    changes_serialized: dict = {}
+    for tf, pct in raw_changes.items():
+        if not isinstance(tf, str) or not tf:
+            continue
+        changes_serialized[tf] = (
+            float(pct) if pct is not None else None
+        )
     return {
         "provider":   pp.provider,
         "quote":      pp.quote,
         "price":      _serialize_decimal(pp.price),
         "change_24h": float(pp.change_24h) if pp.change_24h is not None else None,
+        "changes":    changes_serialized,
         "volume_24h": _serialize_decimal(pp.volume_24h),
         "updated_at": (
             pp.updated_at.isoformat() if pp.updated_at else None
@@ -520,6 +533,15 @@ def _serialize_coin(coin) -> dict:
         "updated_at": (
             coin.updated_at.isoformat() if coin.updated_at else None
         ),
+        # TASK 79.9.1 — per-provider, per-timeframe change map.
+        # Shape: {provider: {timeframe: percent|null}}
+        "changes": {
+            provider: {
+                tf: (float(pct) if pct is not None else None)
+                for tf, pct in per_tf.items()
+            }
+            for provider, per_tf in (getattr(coin, "changes", None) or {}).items()
+        },
     }
 
 
