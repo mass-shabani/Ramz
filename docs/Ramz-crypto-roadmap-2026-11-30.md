@@ -1,8 +1,8 @@
 # Ramz — سند وضعیت پروژه و نقشه راه
 
-> **نسخهٔ سند:** v1.1
+> **نسخهٔ سند:** v1.2
 > **تاریخ:** 2026-11-30
-> **تغییرات نسبت به v1.0:** بازتعریف فاز ۳ (Markets enhancement) به‌عنوان فاز کامل ۱۲ زیرتسکی؛ انتقال تست end-to-end و مستندسازی به 79.12؛ موکول‌سازی فاز crypto_charts به بعد از اعلام صریح.
+> **تغییرات نسبت به v1.1:** بروزرسانی طراحی `changes` به‌جای `change_24h` تک‌مقداری؛ گسترش‌پذیری timeframe؛ به‌روزرسانی جدول 79.9.
 > **شاخه:** Phase 3 — crypto_coins (۸ از ۱۲ زیرتسک انجام، ۴ باقی‌مانده)
 > **شاخه‌های تکمیل‌شده:** Phase 0 (زیرساخت)، Phase 1 (crypto_market)، Phase 2 (crypto_providers)، Phase 3 تا 79.8
 
@@ -62,8 +62,14 @@
 
 با تکمیل 79.12:
 - Market به‌عنوان یک محصول کامل با tab، sort، تغییر روزانه، Spread واقعی، icon، و صفحه جزئیات آماده است.
-- `provider.change_24h` در CoinData برای مصرف chart/analysis آماده است.
+- `CoinData.changes` (dict[provider][timeframe]) برای مصرف chart/analysis و گسترش آینده آماده است.
 - Spread real (reference-based) در CoinData/aggregator پیاده شده و در chart قابل بازاستفاده است.
+- ساختار changes گسترش‌پذیر است: timeframeهای جدید و providerهای جدید بدون تغییر CoinData.
+
+### ۱.۶. ملاحظات گسترش‌پذیری
+- `ProviderCoin` و `CoinData` از `changes: dict[str, Optional[float]]` استفاده می‌کنند؛ `change_24h` برای سازگاری نگه داشته شده است.
+- timeframeهای جدید (`1h,7d,30d,90d,120d`) در فاز 79.11 اضافه می‌شوند.
+- اضافه کردن provider جدید نیاز به تغییر ساختار داده‌ها ندارد.
 
 ---
 
@@ -159,9 +165,9 @@
 
 | # | عنوان | خروجی | تخمین |
 | :--- | :--- | :--- | :--- |
-| **79.9.1** | Backend: change_24h در `ProviderCoin` + `CoinData` + providerها | interfaces.py, types.py, nobitex/client, coingecko/client | M |
+| **79.9.1** | Backend: `changes` dict در `ProviderCoin` + `CoinData` + providerها | interfaces.py, types.py, nobitex/client, coingecko/client | M |
 | **79.9.2** | Backend: بازنویسی Spread در aggregator (تبدیل به reference currency) | aggregator.py | M |
-| **79.9.3** | Backend: serializer جدید (change_24h، unit، icon، footer averages) | crypto_coins/routes.py | M |
+| **79.9.3** | Backend: serializer جدید (changes، unit، icon، footer averages) | crypto_coins/routes.py | M |
 | **79.9.4** | Frontend: template coins_list.html (tab bar، sort dropdown، footer) | coins_list.html | M |
 | **79.9.5** | Frontend: CSS جدید (فونت قیمت، رنگ، star size، تغییر، tab) | style.css یا inline | M |
 | **79.9.6** | Frontend: JS (tab state، sort state، persist در preference) | coins_list.js + API | L |
@@ -169,9 +175,9 @@
 
 **توضیح تفصیلی هر زیرتسک:**
 
-- **79.9.1** — افزودن `change_24h` (Decimal یا None) به `ProviderCoin` و `CoinData`. Nobitex از `stats.dailyChange` یا معادل؛ CoinGecko از `price_change_percentage_24h`. هر provider در `fetch_coins` این را پر می‌کند.
+- **79.9.1** — افزودن `changes: dict[str, Optional[float]]` به `ProviderCoin` و `CoinData.changes: dict[provider][timeframe]`. timeframe اولیه `24h`. Nobitex از `stats.dailyChange`؛ CoinGecko از `price_change_percentage_24h`. `change_24h` برای سازگاری نگه داشته می‌شود.
 - **79.9.2** — بازنویسی Spread: هر provider price → تبدیل به reference currency (با fx) → محاسبه میانگین اختلاف جفتی → درصد نسبت به reference. اگر تک‌منبع، `0.0` (نه None).
-- **79.9.3** — serializer: `_change_24h` (per provider، HTML با SVG)، `_price` (unit display)، `_icon` (icon_url یا fallback initials)، `_coin` (با لینک به detail)، footer با `_averages` (per provider).
+- **79.9.3** — serializer: `_changes` (per provider، HTML با SVG)، `_price` (unit display)، `_icon` (icon_url یا fallback initials)، `_coin` (با لینک به detail)، footer با `_averages` (per provider).
 - **79.9.4** — tab bar: "⭐ مورد علاقه‌ها" (پیش‌فرض اگر favorites غیرخالی) / "🌐 همه coinها". جدول به‌جای endpoint مستقیم، با POST + `tab` param.
 - **79.9.5** — CSS: font-weight 300-400 برای قیمت، `font-feature-settings: 'tnum'`، رنگ‌های جدا (قیمت: روشن‌تر، coin name: پایه)، star: 22px، change: 11px با flex، tab bar: styling.
 - **79.9.6** — JS: کلیک روی header provider → dropdown sort (پیش‌فرض/بیشترین/کمترین قیمت/بیشترین/کمترین تغییر) → ذخیره در preference (`coins.sort_state`)، state در tab.
@@ -189,9 +195,9 @@
 
 | # | عنوان | خروجی |
 | :--- | :--- | :--- |
-| **79.11** | صفحه پارشیال جزئیات per-coin (پیش‌نمایش) | route + template + JS |
+| **79.11** | صفحه پارشیال جزئیات per-coin (پیش‌نمایش) با `changes` | route + template + JS |
 
-**خروجی:** کلیک روی آیکن/نام coin در لیست → `/panel?section=coin&canonical=BTC` → صفحه پارشیال با اطلاعات کامل‌تر (قیمت هر provider، تغییر، Spread، اطلاعات پایه). این پیش‌نمایش قبل از chart است.
+**خروجی:** کلیک روی آیکن/نام coin در لیست → `/panel?section=coin&canonical=BTC` → صفحه پارشیال با اطلاعات کامل‌تر (قیمت هر provider، `changes` per timeframe، Spread، اطلاعات پایه). timeframeهای `1h,7d,30d,90d,120d` در این فاز اضافه می‌شوند.
 
 ### ۲.۲.۶. نهایی‌سازی (79.12) ⏳
 
@@ -230,7 +236,7 @@
 | **Phase 2** | 78.x | ۱۶ | ✅ | ۳ provider + Credentials |
 | **Phase 3 (infra)** | 79.1–79.8 | ۸ | ✅ | زیرساخت crypto_coins |
 | **Phase 3 (fix)** | 79.7.x | ۸ | ✅ | اصلاحات ساختاری |
-| **Phase 3 (market)** | 79.9.x | ۷ | ⏳ | Market enhancement |
+| **Phase 3 (market)** | 79.9.x | ۷ | ⏳ | Market enhancement (changes dict) |
 | **Phase 3 (routing)** | 79.10 | ۱ | ⏳ | ?section در URL |
 | **Phase 3 (detail)** | 79.11 | ۱ | ⏳ | Coin detail page |
 | **Phase 3 (final)** | 79.12 | ۱ | ⏳ | تست + docs + bump |
@@ -245,10 +251,10 @@
 
 ## ۲.۵. قدم بلافاصله بعدی
 
-**TASK 79.9.1** — افزودن `change_24h` به `ProviderCoin` و `CoinData`، و پیاده‌سازی در دو provider (Nobitex + CoinGecko).
+**TASK 79.9.1** — افزودن `changes: dict[str, Optional[float]]` به `ProviderCoin` و گسترش `CoinData.changes`، پیاده‌سازی در دو provider (Nobitex + CoinGecko).
 
 - **پیش‌نیاز:** تأیید وجود/نبود فیلد تغییرات در `ProviderCoin` فعلی + نحوهٔ استخراج از پاسخ Nobitex/CoinGecko.
-- **خروجی:** `CoinData.change_24h: dict[str, dict[str, Optional[float]]]` (per provider، per quote).
+- **خروجی:** `ProviderCoin.changes` و `CoinData.changes: dict[provider][timeframe]` (timeframe اولیه `24h`)، با نگهداری `change_24h` برای سازگاری.
 - **پس از آن:** 79.9.2 (Spread) روی این داده سوار می‌شود.
 
 ---
