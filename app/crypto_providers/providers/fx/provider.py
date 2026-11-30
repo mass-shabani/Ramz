@@ -129,7 +129,7 @@ class FxProvider(BaseCryptoProvider):
         now = datetime.utcnow()
         result: list[ProviderCoin] = []
         for currency, rate in rates.items():
-        result.append(ProviderCoin(
+            result.append(ProviderCoin(
             canonical=currency,
             provider=PROVIDER_NAME,
             symbol=currency.lower(),

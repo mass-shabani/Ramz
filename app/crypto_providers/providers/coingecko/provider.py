@@ -208,16 +208,16 @@ class CoinGeckoProvider(BaseCryptoProvider):
         ) else None
         updated_at = self._parse_iso_utc(entry.get("last_updated"))
 
-    # TASK 79.9.1 — populate the extensible changes dict.
-    # CoinGecko /coins/markets exposes only 24h change by default
-    # (price_change_percentage=24h in client.py). Additional
-    # timeframes (1h, 7d, 30d, ...) can be wired in later by
-    # extending the client params and this dict.
-    changes: dict = {}
-    if change is not None:
-        changes["24h"] = change
+        # TASK 79.9.1 — populate the extensible changes dict.
+        # CoinGecko /coins/markets exposes only 24h change by default
+        # (price_change_percentage=24h in client.py). Additional
+        # timeframes (1h, 7d, 30d, ...) can be wired in later by
+        # extending the client params and this dict.
+        changes: dict = {}
+        if change is not None:
+            changes["24h"] = change
 
-    return ProviderCoin(
+        return ProviderCoin(
         canonical=canonical,
         provider=PROVIDER_NAME,
         symbol=symbol.strip().lower(),

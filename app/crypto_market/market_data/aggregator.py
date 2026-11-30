@@ -142,6 +142,150 @@ class Aggregator:
     # ----------------------------------------------------------
     # Per-canonical build
     # ----------------------------------------------------------
+    def _convert_price_to_quote(
+        self,
+        price: Decimal,
+        from_quote: str,
+        to_quote: str,
+        fx_usd_rls: Optional[Decimal],
+    ) -> Optional[Decimal]:
+        """
+        TASK 79.9.2 — Convert a price from `from_quote` to `to_quote`.
+
+        Uses FX rates only (not reference prices): using reference
+        prices as anchors would normalize every non-native provider
+        to the reference, collapsing the dispersion to zero. FX rates
+        are objective exchange rates between currencies and preserve
+        the actual differences between provider quotes.
+
+        Current FX model (MVP, extensible):
+            • USDT is treated as 1:1 pegged to USD (norm("USDT") == "USD").
+            • USD ↔ RLS uses `fx_usd_rls` (the only rate available today).
+            • Any other pair returns None (cannot convert yet).
+
+        Future expansion (deferred, not in TASK 79.9.2):
+            Replace this single-rate signature with a generic
+            `fx_rates: dict[tuple[str, str], Decimal]` map populated by
+            the FX provider, so additional fiats (EUR, AED, TRY, ...)
+            work without touching this function.
+
+        Returns:
+            Decimal when the conversion is possible, None otherwise.
+        """
+        if not from_quote or not to_quote:
+            return None
+        if from_quote == to_quote:
+            return price
+
+        # Normalize USDT ≈ USD (1:1 pegged, common approximation).
+        def _norm(q: str) -> str:
+            return "USD" if q == "USDT" else q
+
+        fq, tq = _norm(from_quote), _norm(to_quote)
+        if fq == tq:
+            return price
+
+        if fx_usd_rls is None or fx_usd_rls <= 0:
+            return None
+
+        if fq == "USD" and tq == "RLS":
+            return price * fx_usd_rls
+        if fq == "RLS" and tq == "USD":
+            return price / fx_usd_rls
+
+        return None
+
+
+    def _dispersion_converted(
+        self,
+        rows: list[ProviderCoin],
+        target_quote: str,
+        fx_usd_rls: Optional[Decimal],
+    ) -> Optional[float]:
+        """
+        TASK 79.9.2 — Dispersion of provider prices converted to
+        `target_quote`. Supersedes `_dispersion()` (which remains as
+        dead code for backward compatibility).
+
+        Algorithm (per target_quote):
+            1. Group rows by provider.
+            2. For each provider, pick one price:
+                 • the native target_quote price if the provider reports
+                   it, else
+                 • the converted price from any other quote it reports.
+            3. If fewer than two providers contributed → return 0.0
+               (single source = no observable spread, not "unknown").
+            4. Compute median of the converted prices.
+            5. Mean of all pairwise absolute differences / median × 100.
+
+        Returns:
+            0.0     — fewer than 2 providers, or all prices equal.
+            float   — percentage (≥ 0).
+            None    — median is zero (invalid), or `rows` is empty.
+        """
+        if not rows:
+            return None
+
+        # --- 1. Group by provider (skip empty provider names) ---
+        by_provider: dict[str, list[ProviderCoin]] = defaultdict(list)
+        for pc in rows:
+            if not pc.provider:
+                continue
+            by_provider[pc.provider].append(pc)
+
+        # --- 2. One price per provider ---
+        converted_prices: list[Decimal] = []
+        for provider, provider_rows in by_provider.items():
+            native = next(
+                (pc.price for pc in provider_rows
+                 if pc.quote == target_quote),
+                None,
+            )
+            if native is not None:
+                converted_prices.append(native)
+                continue
+
+            # Try to convert from one of the provider's other quotes.
+            conv: Optional[Decimal] = None
+            for pc in provider_rows:
+                c = self._convert_price_to_quote(
+                    pc.price, pc.quote, target_quote, fx_usd_rls
+                )
+                if c is not None:
+                    conv = c
+                    break
+            if conv is not None:
+                converted_prices.append(conv)
+
+        # --- 3. Single source → no spread to show ---
+        if len(converted_prices) < 2:
+            return 0.0
+
+        # --- 4. Median ---
+        converted_prices.sort()
+        n = len(converted_prices)
+        if n % 2 == 1:
+            median = converted_prices[n // 2]
+        else:
+            median = (converted_prices[n // 2 - 1] + converted_prices[n // 2]) / 2
+        if median == 0:
+            return None
+
+        # --- 5. Mean pairwise absolute difference / median × 100 ---
+        total_diff = Decimal(0)
+        total_pairs = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                total_diff += abs(converted_prices[i] - converted_prices[j])
+                total_pairs += 1
+
+        if total_pairs == 0:
+            return 0.0
+
+        mean_diff = total_diff / total_pairs
+        return float(mean_diff / median * 100)
+
+
     def _build_coin_data(
         self,
         canonical: str,
@@ -160,16 +304,16 @@ class Aggregator:
         sources: set[str] = set()
         latest_updated_at: Optional[datetime] = None
 
-    for pc in rows:
-        provider_prices[pc.provider].append(ProviderPrice(
-            provider=pc.provider,
-            quote=pc.quote,
-            price=pc.price,
-            change_24h=pc.change_24h,
-            volume_24h=pc.volume_24h,
-            updated_at=pc.updated_at,
-            changes=dict(pc.changes or {}),
-        ))
+        for pc in rows:
+            provider_prices[pc.provider].append(ProviderPrice(
+                provider=pc.provider,
+                quote=pc.quote,
+                price=pc.price,
+                change_24h=pc.change_24h,
+                volume_24h=pc.volume_24h,
+                updated_at=pc.updated_at,
+                changes=dict(pc.changes or {}),
+            ))
             if pc.provider:
                 sources.add(pc.provider)
             if pc.updated_at is not None:
@@ -191,54 +335,63 @@ class Aggregator:
         for quote, prices in prices_by_quote.items():
             reference_prices[quote] = self._median(prices)
 
-        # --- 4. price_dispersion_pct (max−min)/median × 100 per quote) ---
-        price_dispersion_pct: dict[str, Optional[float]] = {}
-        for quote, prices in prices_by_quote.items():
-            price_dispersion_pct[quote] = self._dispersion(
-                prices, reference_prices[quote]
-            )
-
-        # --- 5. FX fill (only reference_prices is modified) ---
+        # --- 4. FX fill (only reference_prices is modified) ---
+        # Moved ahead of dispersion (TASK 79.9.2) so that
+        # `reference_prices.keys()` already contains every quote we
+        # can target (native + FX-filled). Dispersion then iterates
+        # the full set of target quotes.
         reference_prices = self._fill_quotes(reference_prices, fx_usd_rls)
+
+        # --- 5. price_dispersion_pct (TASK 79.9.2) ---
+        # Compute dispersion per target quote by converting every
+        # provider's price to that quote via FX rates (not via
+        # reference prices — see _convert_price_to_quote).
+        # Single-source coins yield 0.0 (not None) so the UI can show
+        # "0.00%" instead of an em-dash.
+        price_dispersion_pct: dict[str, Optional[float]] = {}
+        for target_quote in reference_prices.keys():
+            price_dispersion_pct[target_quote] = self._dispersion_converted(
+                rows, target_quote, fx_usd_rls
+            )
 
         # --- 6. available_quotes (sorted, JSON-friendly) ---
         available_quotes = sorted(reference_prices.keys())
 
-    # --- 7. Metadata (best-effort from any row) ---
-    name, icon_url = self._pick_metadata(rows)
+        # --- 7. Metadata (best-effort from any row) ---
+        name, icon_url = self._pick_metadata(rows)
 
-    # --- 7b. Changes (per-provider, per-timeframe) ---
-    # Shape: {provider: {timeframe: percent}}.
-    # Preserve every timeframe a provider reported, but skip
-    # empty per-provider dicts so consumers can distinguish
-    # "provider did not report any change" from "reported zero".
-    changes_by_provider: dict[str, dict[str, Optional[float]]] = {}
-    for pc in rows:
-        provider = pc.provider
-        pc_changes = pc.changes or {}
-        if not pc_changes:
-            continue
-        bucket = changes_by_provider.setdefault(provider, {})
-        for tf, pct in pc_changes.items():
-            if not isinstance(tf, str) or not tf:
+        # --- 7b. Changes (per-provider, per-timeframe) ---
+        # Shape: {provider: {timeframe: percent}}.
+        # Preserve every timeframe a provider reported, but skip
+        # empty per-provider dicts so consumers can distinguish
+        # "provider did not report any change" from "reported zero".
+        changes_by_provider: dict[str, dict[str, Optional[float]]] = {}
+        for pc in rows:
+            provider = pc.provider
+            pc_changes = pc.changes or {}
+            if not pc_changes:
                 continue
-            # First non-None wins per (provider, timeframe).
-            if tf not in bucket or bucket[tf] is None:
-                bucket[tf] = pct
+            bucket = changes_by_provider.setdefault(provider, {})
+            for tf, pct in pc_changes.items():
+                if not isinstance(tf, str) or not tf:
+                    continue
+                # First non-None wins per (provider, timeframe).
+                if tf not in bucket or bucket[tf] is None:
+                    bucket[tf] = pct
 
-    return CoinData(
-        canonical=canonical,
-        provider_prices=dict(provider_prices),
-        reference_prices=reference_prices,
-        price_dispersion_pct=price_dispersion_pct,
-        available_quotes=available_quotes,
-        name=name,
-        symbol_display=canonical,
-        icon_url=icon_url,
-        sources=sorted(sources),
-        updated_at=latest_updated_at,
-        changes=changes_by_provider,
-    )
+        return CoinData(
+            canonical=canonical,
+            provider_prices=dict(provider_prices),
+            reference_prices=reference_prices,
+            price_dispersion_pct=price_dispersion_pct,
+            available_quotes=available_quotes,
+            name=name,
+            symbol_display=canonical,
+            icon_url=icon_url,
+            sources=sorted(sources),
+            updated_at=latest_updated_at,
+            changes=changes_by_provider,
+        )
 
     # ----------------------------------------------------------
     # Metadata
