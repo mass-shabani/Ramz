@@ -112,27 +112,27 @@ class ComponentExtensionRegistry:
                         continue
                 filtered.append(entry)
 
-        # TASK 79.7.5 — Defensive sort for mixed order types.
-        #
-        # Historical bug: a module that passed `module_name` as the
-        # 4th positional argument ended up storing a string in
-        # `entry["order"]`. When sorted alongside an integer order
-        # from another module, Python raises
-        # "< not supported between instances of 'str' and 'int'",
-        # which aborts the whole resolve() pass and silently drops
-        # every extension (fail-empty is worse than fail-noisy).
-        #
-        # We normalize each order to int defensively. A malformed
-        # value falls back to the default (100) so ordering stays
-        # deterministic and the point still resolves.
-        def _order_key(e):
-            raw = e.get("order", 100)
-            try:
-                return int(raw)
-            except (TypeError, ValueError):
-                return 100
+            # TASK 79.7.5 — Defensive sort for mixed order types.
+            #
+            # Historical bug: a module that passed `module_name` as the
+            # 4th positional argument ended up storing a string in
+            # `entry["order"]`. When sorted alongside an integer order
+            # from another module, Python raises
+            # "< not supported between instances of 'str' and 'int'",
+            # which aborts the whole resolve() pass and silently drops
+            # every extension (fail-empty is worse than fail-noisy).
+            #
+            # We normalize each order to int defensively. A malformed
+            # value falls back to the default (100) so ordering stays
+            # deterministic and the point still resolves.
+            def _order_key(e):
+                raw = e.get("order", 100)
+                try:
+                    return int(raw)
+                except (TypeError, ValueError):
+                    return 100
 
-        filtered.sort(key=_order_key)
-        result[point] = [e["data"] for e in filtered]
+            filtered.sort(key=_order_key)
+            result[point] = [e["data"] for e in filtered]
 
         return result
