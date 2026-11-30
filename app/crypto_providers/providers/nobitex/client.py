@@ -135,19 +135,43 @@ class NobitexClient:
         try:
             response = await self._client.get(STATS_PATH)
         except httpx.TimeoutException as exc:
+            # TASK 79.9.1-DIAG — timeouts are often transient; keep as
+            # WARNING but include type + cause so the message is
+            # actionable.
+            detail = str(exc).strip() or repr(exc)
             self._log(
-                f"get_market_stats timeout: {exc}", level="WARNING"
-            )
-            return None
-        except httpx.RequestError as exc:
-            self._log(
-                f"get_market_stats request error: {exc}",
+                f"get_market_stats timeout: {type(exc).__name__}: {detail}",
                 level="WARNING",
             )
             return None
-        except Exception as exc:
+        except httpx.RequestError as exc:
+            # TASK 79.9.1-DIAG — connection refused / DNS / TLS /
+            # protocol errors are usually persistent (network,
+            # firewall, proxy) and worth surfacing at ERROR level.
+            # `str(exc)` is often empty for httpx.RequestError
+            # subclasses; the real detail lives in `exc.__cause__`.
+            detail = str(exc).strip() or repr(exc)
+            cause = exc.__cause__
+            cause_detail = (
+                f" ← {type(cause).__name__}: {str(cause).strip() or repr(cause)}"
+                if cause is not None else ""
+            )
             self._log(
-                f"get_market_stats unexpected error: {exc}",
+                f"get_market_stats request error: {type(exc).__name__}: {detail}{cause_detail}",
+                level="ERROR",
+            )
+            return None
+        except Exception as exc:
+            # TASK 79.9.1-DIAG — unexpected errors were already ERROR;
+            # make the message actionable too.
+            detail = str(exc).strip() or repr(exc)
+            cause = exc.__cause__
+            cause_detail = (
+                f" ← {type(cause).__name__}: {str(cause).strip() or repr(cause)}"
+                if cause is not None else ""
+            )
+            self._log(
+                f"get_market_stats unexpected error: {type(exc).__name__}: {detail}{cause_detail}",
                 level="ERROR",
             )
             return None

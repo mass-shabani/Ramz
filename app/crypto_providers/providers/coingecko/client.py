@@ -143,19 +143,36 @@ class CoinGeckoClient:
                 MARKETS_PATH, params=params
             )
         except httpx.TimeoutException as exc:
+            # TASK 79.9.1-DIAG — see nobitex/client.py for rationale.
+            detail = str(exc).strip() or repr(exc)
             self._log(
-                f"get_markets timeout: {exc}", level="WARNING"
-            )
-            return None
-        except httpx.RequestError as exc:
-            self._log(
-                f"get_markets request error: {exc}",
+                f"get_markets timeout: {type(exc).__name__}: {detail}",
                 level="WARNING",
             )
             return None
-        except Exception as exc:
+        except httpx.RequestError as exc:
+            # TASK 79.9.1-DIAG — see nobitex/client.py for rationale.
+            detail = str(exc).strip() or repr(exc)
+            cause = exc.__cause__
+            cause_detail = (
+                f" ← {type(cause).__name__}: {str(cause).strip() or repr(cause)}"
+                if cause is not None else ""
+            )
             self._log(
-                f"get_markets unexpected error: {exc}",
+                f"get_markets request error: {type(exc).__name__}: {detail}{cause_detail}",
+                level="ERROR",
+            )
+            return None
+        except Exception as exc:
+            # TASK 79.9.1-DIAG — see nobitex/client.py for rationale.
+            detail = str(exc).strip() or repr(exc)
+            cause = exc.__cause__
+            cause_detail = (
+                f" ← {type(cause).__name__}: {str(cause).strip() or repr(cause)}"
+                if cause is not None else ""
+            )
+            self._log(
+                f"get_markets unexpected error: {type(exc).__name__}: {detail}{cause_detail}",
                 level="ERROR",
             )
             return None
