@@ -4314,3 +4314,187 @@ reveal-on-hover behaviour is preserved via JS below. */
 /* When the user starts typing, keep it masked. The browser's
     native password manager will not offer to save these fields
     because type="text" + autocomplete="off". */
+
+/* ==========================================================================
+    crypto coins — market list
+   ========================================================================== 
+   TASK 79.9.5 — styles for the crypto_coins market page.
+   Consumed by app/crypto_coins/templates/partials/coins_list.html
+   and by the HTML emitted from app/crypto_coins/routes.py
+   (_format_coin_cell, _format_provider_cell, _format_change_with_icon,
+   _format_price_with_unit, _format_pct).
+
+   Naming: all selectors are scoped to crypto_coins surfaces
+   (coins-tab, price-cell, coin-cell, favorite-*). Generic names
+   like `.amount` and `.avatar` are reused from the shared base. */
+
+/* --- Tab bar --------------------------------------------------------- */
+.coins-tab-bar{
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  align-self: flex-start;
+}
+.coins-tab{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.coins-tab:hover{
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+}
+.coins-tab.is-active{
+  color: var(--text);
+  background: var(--panel-3);
+  font-weight: 600;
+}
+.coins-tab svg{
+  opacity: 0.85;
+}
+
+/* --- Price cell (per-provider price + change) ----------------------- */
+.price-cell{
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  line-height: 1.15;
+}
+.price-value{
+  font-family: inherit;
+  font-weight: 350;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  font-size: 13.5px;
+  letter-spacing: 0.1px;
+  color: var(--text);
+}
+.price-change-row{
+  display: flex;
+  justify-content: flex-end;
+  line-height: 1;
+}
+.price-change{
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Coin cell (link wrapping icon + name + canonical) -------------- */
+.coin-cell{
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 120ms ease;
+}
+.coin-cell:hover{
+  opacity: 0.88;
+}
+.coin-cell:focus-visible{
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.coin-cell-text{
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.coin-name{
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coin-canonical{
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* --- Favorite star --------------------------------------------------- */
+.favorite-cell{
+  text-align: center;
+  padding: 4px 6px;
+}
+.favorite-btn{
+  font-size: 22px;
+  line-height: 1;
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: color 120ms ease, transform 120ms ease;
+}
+.favorite-btn:hover{
+  transform: scale(1.12);
+}
+.favorite-btn--active{
+  /* Active color is set inline by the serializer (#fbbf24).
+     This class exists for future CSS-only refinements. */
+}
+
+/* --- Footer averages ------------------------------------------------- */
+.coins-averages{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  margin-top: 8px;
+  background: var(--panel);
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 var(--radius) var(--radius);
+  font-size: 12px;
+}
+.coins-averages-item{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.coins-averages-label{
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.coins-averages-value{
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Reduced motion ------------------------------------------------- */
+@media (prefers-reduced-motion: reduce){
+  .coins-tab,
+  .coin-cell,
+  .favorite-btn{
+    transition: none;
+  }
+  .favorite-btn:hover{
+    transform: none;
+  }
+}
