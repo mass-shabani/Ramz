@@ -67,6 +67,13 @@ VALID_DISPLAY_CURRENCIES = frozenset({"USDT", "RLS", "USD"})
 MIN_ROWS_PER_PAGE        = 10
 MAX_ROWS_PER_PAGE        = 500
 
+# TASK 79.9.6 — coin list tab + sort state
+KEY_TAB                  = "tab"
+KEY_SORT_STATE           = "sort_state"
+
+DEFAULT_TAB              = "all"
+VALID_TABS               = frozenset({"favorites", "all"})
+
 
 class UserPreferenceRepository:
     """
@@ -419,14 +426,94 @@ class UserPreferenceRepository:
         return f"UserPreferenceRepository(module={self._module!r})"
 
 
+    # ==========================================================
+    # Tab helpers (TASK 79.9.6)
+    # ==========================================================
+    async def get_tab(self, user_id: int) -> str:
+        """
+        Return the user's preferred coin list tab.
+
+        Returns DEFAULT_TAB ("all") if unset or invalid.
+        Never raises.
+        """
+        raw = await self.get(user_id, KEY_TAB)
+        if not raw:
+            return DEFAULT_TAB
+        v = raw.strip().lower()
+        if v not in VALID_TABS:
+            return DEFAULT_TAB
+        return v
+
+    async def set_tab(self, user_id: int, tab: str) -> bool:
+        """Set the coin list tab. Rejects values outside VALID_TABS."""
+        if not tab:
+            return False
+        v = tab.strip().lower()
+        if v not in VALID_TABS:
+            return False
+        return await self.set(user_id, KEY_TAB, v)
+
+    # ==========================================================
+    # Sort state helpers (TASK 79.9.6)
+    # ==========================================================
+    async def get_sort_state(self, user_id: int) -> dict:
+        """
+        Return the user's persisted sort spec.
+
+        Shape: {column: mode} where column ∈ {"nobitex", "coingecko",
+        "_reference"} and mode ∈ {"default", "price_desc",
+        "price_asc", "change_desc", "change_asc"}.
+        Empty dict if unset or malformed. Never raises.
+        """
+        raw = await self.get(user_id, KEY_SORT_STATE)
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        result: dict = {}
+        for k, v in data.items():
+            if isinstance(k, str) and isinstance(v, str):
+                result[k] = v
+        return result
+
+    async def set_sort_state(
+        self, user_id: int, sort_spec: dict
+    ) -> bool:
+        """
+        Overwrite the persisted sort spec.
+
+        Accepts a dict; sanitizes to string→string pairs.
+        Empty dict is stored as "{}" (distinct from "no row").
+        """
+        if not isinstance(sort_spec, dict):
+            return False
+        cleaned: dict = {}
+        for k, v in sort_spec.items():
+            if isinstance(k, str) and isinstance(v, str):
+                cleaned[k] = v
+        try:
+            raw = json.dumps(cleaned, separators=(",", ":"))
+        except Exception:
+            return False
+        return await self.set(user_id, KEY_SORT_STATE, raw)
+
+
 __all__ = [
     "UserPreferenceRepository",
     "KEY_FAVORITES",
     "KEY_DISPLAY_CURRENCY",
     "KEY_ROWS_PER_PAGE",
+    "KEY_TAB",
+    "KEY_SORT_STATE",
     "DEFAULT_DISPLAY_CURRENCY",
     "DEFAULT_ROWS_PER_PAGE",
+    "DEFAULT_TAB",
     "VALID_DISPLAY_CURRENCIES",
+    "VALID_TABS",
     "MIN_ROWS_PER_PAGE",
     "MAX_ROWS_PER_PAGE",
 ]

@@ -303,19 +303,21 @@ def _format_price(value, currency: str) -> str:
 
 
 def _format_pct(value) -> str:
-    """Format a percentage with a color hint. Returns escaped HTML."""
+    """Format a percentage. Returns escaped HTML.
+
+    TASK 79.9.6 — Spread is a magnitude (absolute price difference
+    in percent), not a directional change. All values are rendered
+    in muted gray so the column is not mistaken for an up/down
+    indicator. Directional changes (24h etc.) use
+    `_format_change_with_icon` instead.
+    """
     if value is None:
         return '<span style="color:#94a3b8">—</span>'
     try:
         v = float(value)
     except (TypeError, ValueError):
         return '<span style="color:#94a3b8">—</span>'
-    if v == 0:
-        return '<span style="color:#94a3b8">0.00%</span>'
-    color = "#34d399" if v > 0 else "#fb7185"
-    return (
-        f'<span style="color:{color}">{v:.2f}%</span>'
-    )
+    return f'<span style="color:#94a3b8">{v:.2f}%</span>'
 
 
 # TASK 79.9.3 — display units for each quote currency.
@@ -901,6 +903,8 @@ def register_routes(
         # Read preferences
         currency = "USDT"
         favorites_list = []
+        tab_pref = ""
+        sort_pref: dict = {}
         if preference_repo is not None:
             try:
                 currency = await preference_repo.get_display_currency(
@@ -923,6 +927,14 @@ def register_routes(
                         f"get_favorites failed ({exc}); using []",
                         level="WARNING", tag="crypto_coins",
                     )
+            try:
+                tab_pref = await preference_repo.get_tab(user_id)
+            except Exception:
+                tab_pref = ""
+            try:
+                sort_pref = await preference_repo.get_sort_state(user_id)
+            except Exception:
+                sort_pref = {}
         favorites_set = set(favorites_list or [])
 
         # Fetch data
@@ -942,8 +954,12 @@ def register_routes(
         # TASK 79.9.3 — averages (always from ALL coins, pre-filter)
         averages = _compute_averages(coins)
 
-        # TASK 79.9.3 — tab filter
-        tab = tab_requested or ("favorites" if favorites_set else "all")
+        # TASK 79.9.3/6 — tab filter: body > preference > smart default
+        tab = (
+            tab_requested
+            or tab_pref
+            or ("favorites" if favorites_set else "all")
+        )
         if tab == "favorites":
             filtered = [
                 c for c in coins
@@ -954,9 +970,10 @@ def register_routes(
             else:
                 coins = filtered
 
-        # TASK 79.9.3 — sort (per-column spec from body, else default)
+        # TASK 79.9.3/6 — sort: body > preference > default
+        effective_sort = sort_spec if sort_spec else sort_pref
         try:
-            custom_key = _make_sort_key(sort_spec)
+            custom_key = _make_sort_key(effective_sort)
             if custom_key is not None:
                 coins_sorted = sorted(coins, key=custom_key)
             else:
@@ -1293,6 +1310,8 @@ def register_routes(
             )
             rows = await preference_repo.get_rows_per_page(user_id)
             favorites = await preference_repo.get_favorites(user_id)
+            tab = await preference_repo.get_tab(user_id)
+            sort_state = await preference_repo.get_sort_state(user_id)
         except Exception as exc:
             if logger:
                 logger.log(
@@ -1318,6 +1337,8 @@ def register_routes(
                 "display_currency":     currency,
                 "rows_per_page":        rows,
                 "favorites":            favorites,
+                "tab":                  tab,
+                "sort_state":           sort_state,
                 "available_currencies": sorted(VALID_DISPLAY_CURRENCIES),
                 "min_rows":             MIN_ROWS_PER_PAGE,
                 "max_rows":             MAX_ROWS_PER_PAGE,
@@ -1444,6 +1465,56 @@ def register_routes(
                     "and 500.",
                 )
             saved.append("rows_per_page")
+
+        tab_raw = body.get("tab")
+        if tab_raw is not None and str(tab_raw).strip():
+            try:
+                ok = await preference_repo.set_tab(
+                    user_id, str(tab_raw)
+                )
+            except Exception as exc:
+                if logger:
+                    logger.log(
+                        f"set_tab failed: {exc}",
+                        level="ERROR", tag="crypto_coins",
+                    )
+                ok = False
+            if not ok:
+                return _json_error(
+                    http_api, 400, "invalid_tab",
+                    "Tab must be 'favorites' or 'all'.",
+                )
+            saved.append("tab")
+
+        sort_raw = body.get("sort_state")
+        if sort_raw is not None:
+            parsed_sort = None
+            if isinstance(sort_raw, dict):
+                parsed_sort = sort_raw
+            elif isinstance(sort_raw, str) and sort_raw.strip():
+                try:
+                    import json as _json_mod
+                    parsed_sort = _json_mod.loads(sort_raw)
+                except Exception:
+                    parsed_sort = None
+            if parsed_sort is not None and isinstance(parsed_sort, dict):
+                try:
+                    ok = await preference_repo.set_sort_state(
+                        user_id, parsed_sort
+                    )
+                except Exception as exc:
+                    if logger:
+                        logger.log(
+                            f"set_sort_state failed: {exc}",
+                            level="ERROR", tag="crypto_coins",
+                        )
+                    ok = False
+                if not ok:
+                    return _json_error(
+                        http_api, 400, "invalid_sort_state",
+                        "sort_state must be a JSON object.",
+                    )
+                saved.append("sort_state")
 
         if not saved:
             return _json_error(
