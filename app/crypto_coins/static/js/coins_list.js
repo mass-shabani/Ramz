@@ -1,60 +1,334 @@
 /**
- * coins_list.js — behavior for the coin list partial (TASK 79.5).
+ * coins_list.js — behavior for the coin list partial.
  *
- * Scope
- * -----
- *   • Favorite toggle: click the star in the table → POST to
- *     /crypto/coins/api/favorite/toggle.
+ * Scope (post TASK 79.9.7)
+ * ------------------------
+ *   • Fetch /crypto/coins/api/list with {tab, sort} in body.
+ *   • Render rows via <ramz-table>.setColumns() / setData().
+ *   • Reflect server-side state on the tab bar.
+ *   • Populate #coinsAverages from response.averages.
+ *   • Persist tab/sort changes to /crypto/coins/api/settings/save.
+ *   • Favorite toggle (inherited from TASK 79.5).
+ *   • Sort dropdown on providers + reference headers.
  *
- * Why a separate file (not inline <script>)?
- *   content-container injects the partial via `element.innerHTML = html`.
- *   Inline scripts inserted via innerHTML do not execute per HTML5 spec.
- *   content-container re-injects each <script> as a fresh element after
- *   setting innerHTML, which triggers normal fetch + execution
- *   (fetch + (0, eval) for classic scripts). Keeping behavior in an
- *   external .js file is the supported mechanism (see coins_settings.js
- *   for the same pattern).
+ * Why not use <ramz-table endpoint=...> auto-fetch?
+ *   We need to send {tab, sort} in the POST body and read
+ *   {tab, averages} from the response. The endpoint= mechanism
+ *   sends an empty body and swallows the response, so we take
+ *   over fetch control.
  *
  * Anti-duplication
  * ----------------
- * If the user navigates away and back, coins_list.html is re-injected
- * and this script re-executes. The handler is idempotent: a previous
- * listener (tracked on window) is removed before a new one is attached.
- *
- * Error handling
- * --------------
- *   • No user-visible banner on network/server errors — silent fail
- *     keeps the table usable. console.error only for debugging.
- *   • Optimistic UI: NOT used. Button state changes only after the
- *     server confirms success (avoids the UI and DB drifting apart).
- *
- * No dependencies on any framework or Ramz JS module. Pure vanilla.
+ * content-container re-injects this script on every partial load.
+ * Guards below ensure exactly one listener per event type and one
+ * state object survive reload. State (tab/sort) lives on window
+ * so it persists across re-executions.
  */
 (function () {
   'use strict';
 
-  const ENDPOINT     = '/crypto/coins/api/favorite/toggle';
-  const HANDLER_KEY  = '__cryptoCoinsFavoriteHandler';
+  /* ---------------- Constants ---------------- */
+  const LIST_ENDPOINT     = '/crypto/coins/api/list';
+  const SAVE_ENDPOINT     = '/crypto/coins/api/settings/save';
+  const FAVORITE_ENDPOINT = '/crypto/coins/api/favorite/toggle';
 
-  // Anti-duplication: remove previous listener (from a prior injection).
-  if (window[HANDLER_KEY]) {
-    document.removeEventListener('click', window[HANDLER_KEY]);
+  const HANDLER_KEY_FAV     = '__cryptoCoinsFavoriteHandler';
+  const HANDLER_KEY_TAB     = '__cryptoCoinsTabHandler';
+  const HANDLER_KEY_SORT    = '__cryptoCoinsSortHandler';
+  const HANDLER_KEY_DOC     = '__cryptoCoinsDocClickHandler';
+  const HANDLER_KEY_REFRESH = '__cryptoCoinsRefreshHandler';
+  const STATE_KEY           = '__cryptoCoinsState';
+
+  const UP_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ' +
+    'style="width:10px;height:10px;"><path d="m6 15 6-6 6 6"/></svg>'
+  );
+  const DOWN_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ' +
+    'style="width:10px;height:10px;"><path d="m6 9 6 6 6-6"/></svg>'
+  );
+
+  /* ---------------- State (window-persisted) ---------------- */
+  if (!window[STATE_KEY]) {
+    window[STATE_KEY] = {
+      tab:    '',
+      sort:   {},
+      loaded: false,
+    };
+  }
+  const state = window[STATE_KEY];
+
+  /* ---------------- DOM helpers ---------------- */
+  const $id = (id) => document.getElementById(id);
+  const getTable    = () => $id('coinsListTable');
+  const getTabBar   = () => $id('coinsTabBar');
+  const getAverages = () => $id('coinsAverages');
+
+  /* ---------------- HTTP ---------------- */
+  async function _post(url, body) {
+    const r = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type':     'application/json',
+        'Accept':           'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await r.json(); } catch (_) { /* empty body */ }
+    return { ok: r.ok, status: r.status, data };
   }
 
-  window[HANDLER_KEY] = async function (e) {
+  /* ---------------- Tab reflection ---------------- */
+  function applyTab(tab) {
+    const bar = getTabBar();
+    if (!bar) return;
+    bar.setAttribute('data-active-tab', tab || '');
+    bar.querySelectorAll('.coins-tab').forEach(function (btn) {
+      const isActive = btn.getAttribute('data-tab') === tab;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+  }
+
+  /* ---------------- Averages ---------------- */
+  function formatAvgChange(value) {
+    if (value === null || value === undefined) return '';
+    const v = Number(value);
+    if (!isFinite(v)) return '';
+    const cls   = v > 0 ? 'is-up' : (v < 0 ? 'is-down' : 'is-neutral');
+    const svg   = v > 0 ? UP_SVG : (v < 0 ? DOWN_SVG : '');
+    const text  = v === 0 ? '0.00%' : (Math.abs(v).toFixed(2) + '%');
+    return '<span class="coins-averages-value ' + cls + '">' +
+           svg + text + '</span>';
+  }
+
+  function renderAverages(avgs) {
+    const el = getAverages();
+    if (!el) return;
+    const entries = Object.entries(avgs || {});
+    if (entries.length === 0) {
+      el.style.display = 'none';
+      el.innerHTML = '';
+      return;
+    }
+    el.style.display = 'flex';
+    el.innerHTML = entries.map(function (pair) {
+      const provider = pair[0];
+      const value    = pair[1];
+      const label    = provider.charAt(0).toUpperCase() + provider.slice(1);
+      return (
+        '<span class="coins-averages-item">' +
+        '<span class="coins-averages-label">' + label + ' (24h avg):</span>' +
+        formatAvgChange(value) +
+        '</span>'
+      );
+    }).join('');
+  }
+
+  /* ---------------- Sort dropdown ---------------- */
+  const SORT_OPTIONS_FULL = [
+    { mode: 'default',     label: 'Default' },
+    { mode: 'price_desc',  label: 'Highest price' },
+    { mode: 'price_asc',   label: 'Lowest price' },
+    { mode: 'change_desc', label: 'Biggest change' },
+    { mode: 'change_asc',  label: 'Smallest change' },
+  ];
+  const SORT_OPTIONS_REF = [
+    { mode: 'default',    label: 'Default' },
+    { mode: 'price_desc', label: 'Highest price' },
+    { mode: 'price_asc',  label: 'Lowest price' },
+  ];
+
+  let activeDropdown = null;
+
+  function hideSortDropdown() {
+    if (activeDropdown && activeDropdown.parentNode) {
+      activeDropdown.parentNode.removeChild(activeDropdown);
+    }
+    activeDropdown = null;
+  }
+
+  function showSortDropdown(headerEl, sortKey) {
+    hideSortDropdown();
+
+    const rect = headerEl.getBoundingClientRect();
+    const options = (sortKey === '_reference')
+      ? SORT_OPTIONS_REF
+      : SORT_OPTIONS_FULL;
+    const currentMode = (state.sort && state.sort[sortKey]) || 'default';
+
+    const dd = document.createElement('div');
+    dd.className = 'coins-sort-dropdown';
+    dd.style.top  = (rect.bottom + 4) + 'px';
+    dd.style.left = rect.left + 'px';
+
+    options.forEach(function (opt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'coins-sort-option'
+        + (opt.mode === currentMode ? ' is-current' : '');
+      btn.setAttribute('data-mode', opt.mode);
+      btn.textContent = opt.label + (opt.mode === currentMode ? ' ✓' : '');
+
+      btn.addEventListener('click', async function (evt) {
+        evt.stopPropagation();
+        hideSortDropdown();
+        if (opt.mode === 'default') {
+          delete state.sort[sortKey];
+        } else {
+          state.sort[sortKey] = opt.mode;
+        }
+        await persist();
+        await fetchAndRender();
+      });
+      dd.appendChild(btn);
+    });
+
+    document.body.appendChild(dd);
+    activeDropdown = dd;
+  }
+
+  function setupSortHeaders() {
+    const table = getTable();
+    if (!table) return;
+    const headers = table.querySelectorAll('thead th[data-sortable="true"]');
+    headers.forEach(function (th) {
+      const sortKey = th.getAttribute('data-sortkey') || '';
+      if (!sortKey) return;
+
+      th.style.cursor     = 'pointer';
+      th.style.userSelect = 'none';
+
+      if (th.getAttribute('data-sort-bound') === '1') return;
+      th.setAttribute('data-sort-bound', '1');
+
+      th.addEventListener('click', function (evt) {
+        evt.stopPropagation();
+        if (activeDropdown) {
+          hideSortDropdown();
+          return;
+        }
+        showSortDropdown(th, sortKey);
+      });
+    });
+  }
+
+  /* ---------------- Fetch + render ---------------- */
+  async function fetchAndRender() {
+    const table = getTable();
+    if (!table) return;
+    if (typeof table.setColumns !== 'function' ||
+        typeof table.setData !== 'function') {
+      console.error('[coins_list] ramz-table API missing');
+      return;
+    }
+
+    if (typeof table.setLoading === 'function') table.setLoading(true);
+
+    const body = {};
+    if (state.tab) body.tab = state.tab;
+    if (Object.keys(state.sort).length > 0) body.sort = state.sort;
+
+    try {
+      const res = await _post(LIST_ENDPOINT, body);
+      if (!res.ok || !res.data || res.data.status !== 'success') {
+        console.warn('[coins_list] list fetch failed', res.status, res.data);
+        table.setData([]);
+        return;
+      }
+
+      state.tab    = res.data.tab || 'all';
+      state.loaded = true;
+
+      if (Array.isArray(res.data.columns)) {
+        table.setColumns(res.data.columns);
+        // Headers rebuilt → rebind sort handlers after DOM update.
+        await Promise.resolve();
+        setupSortHeaders();
+      }
+      if (Array.isArray(res.data.rows)) {
+        table.setData(res.data.rows);
+      }
+
+      applyTab(state.tab);
+      renderAverages(res.data.averages || {});
+    } catch (err) {
+      console.error('[coins_list] list fetch error', err);
+      try { table.setData([]); } catch (_) {}
+    } finally {
+      if (typeof table.setLoading === 'function') table.setLoading(false);
+    }
+  }
+
+  async function persist() {
+    try {
+      await _post(SAVE_ENDPOINT, {
+        tab:        state.tab,
+        sort_state: state.sort,
+      });
+    } catch (err) {
+      console.warn('[coins_list] persist failed', err);
+    }
+  }
+
+  /* ---------------- Tab handler ---------------- */
+  if (window[HANDLER_KEY_TAB]) {
+    document.removeEventListener('click', window[HANDLER_KEY_TAB]);
+  }
+  window[HANDLER_KEY_TAB] = async function (e) {
+    const btn = e.target && e.target.closest
+      ? e.target.closest('.coins-tab')
+      : null;
+    if (!btn) return;
+    const bar = getTabBar();
+    if (!bar || !bar.contains(btn)) return;
+    if (btn.disabled) return;
+
+    const targetTab = btn.getAttribute('data-tab');
+    if (!targetTab || targetTab === state.tab) return;
+
+    btn.disabled = true;
+    state.tab = targetTab;
+    await persist();
+    await fetchAndRender();
+    btn.disabled = false;
+  };
+  document.addEventListener('click', window[HANDLER_KEY_TAB]);
+
+  /* ---------------- Refresh handler ---------------- */
+  if (window[HANDLER_KEY_REFRESH]) {
+    document.removeEventListener('click', window[HANDLER_KEY_REFRESH]);
+  }
+  window[HANDLER_KEY_REFRESH] = async function (e) {
+    const btn = e.target && e.target.closest
+      ? e.target.closest('#coinsRefreshBtn')
+      : null;
+    if (!btn) return;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    await fetchAndRender();
+    btn.disabled = false;
+  };
+  document.addEventListener('click', window[HANDLER_KEY_REFRESH]);
+
+  /* ---------------- Favorite toggle (from 79.5) ---------------- */
+  if (window[HANDLER_KEY_FAV]) {
+    document.removeEventListener('click', window[HANDLER_KEY_FAV]);
+  }
+  window[HANDLER_KEY_FAV] = async function (e) {
     const btn = e.target && e.target.closest
       ? e.target.closest('.favorite-btn')
       : null;
     if (!btn) return;
-
-    // Defensive: if the button was detached between click and handler
-    // execution (e.g., table reloaded mid-flight), do nothing.
     if (!document.body.contains(btn)) return;
 
     const canonical = btn.getAttribute('data-canonical');
     if (!canonical) return;
-
-    // Guard: ignore clicks while a previous request is in-flight.
     if (btn.disabled) return;
     btn.disabled = true;
 
@@ -62,7 +336,7 @@
     const action = currentlyFavorited ? 'remove' : 'add';
 
     try {
-      const r = await fetch(ENDPOINT, {
+      const r = await fetch(FAVORITE_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type':     'application/json',
@@ -70,14 +344,9 @@
           'X-Requested-With': 'XMLHttpRequest',
         },
         credentials: 'same-origin',
-        body: JSON.stringify({
-          canonical: canonical,
-          action:    action,
-        }),
+        body: JSON.stringify({ canonical: canonical, action: action }),
       });
-
       const data = await r.json();
-
       if (data && data.status === 'success') {
         const isNowFavorited = !!data.favorited;
         btn.setAttribute('data-favorited', isNowFavorited ? '1' : '0');
@@ -102,6 +371,29 @@
       btn.disabled = false;
     }
   };
+  document.addEventListener('click', window[HANDLER_KEY_FAV]);
 
-  document.addEventListener('click', window[HANDLER_KEY]);
+  /* ---------------- Outside-click closes dropdown ---------------- */
+  if (window[HANDLER_KEY_DOC]) {
+    document.removeEventListener('click', window[HANDLER_KEY_DOC]);
+  }
+  window[HANDLER_KEY_DOC] = function () {
+    if (activeDropdown) hideSortDropdown();
+  };
+  document.addEventListener('click', window[HANDLER_KEY_DOC]);
+
+  /* ---------------- Init ---------------- */
+  async function boot() {
+    // <ramz-table> custom element upgrades asynchronously. Poll
+    // until setData exists (max ~500ms) before triggering the
+    // first fetch.
+    for (let i = 0; i < 20; i++) {
+      const t = getTable();
+      if (t && typeof t.setData === 'function') break;
+      await new Promise(function (r) { setTimeout(r, 25); });
+    }
+    await fetchAndRender();
+  }
+
+  boot();
 })();

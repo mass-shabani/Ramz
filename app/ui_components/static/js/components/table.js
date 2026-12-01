@@ -215,7 +215,19 @@ class RamzTable extends HTMLElement {
       if (col.align) parts.push(`text-align:${col.align};`);
       if (col.width) parts.push(`width:${col.width};`);
       const style = parts.length ? ` style="${parts.join('')}"` : '';
-      return `<th${style}>${escapeHtml(col.label || '')}</th>`;
+      // TASK 79.9.7 — expose sortable metadata to consumers.
+      // Consumers (e.g. crypto_coins/coins_list.js) attach a click
+      // handler to `th[data-sortable="true"]` and read the sort key
+      // from `data-sortkey`. Backward compatible: columns without
+      // `sortable` receive no extra attributes.
+      let attrs = '';
+      if (col.sortable) {
+        attrs += ' data-sortable="true"';
+        if (col.sortKey) {
+          attrs += ` data-sortkey="${escapeHtml(col.sortKey)}"`;
+        }
+      }
+      return `<th${style}${attrs}>${escapeHtml(col.label || '')}</th>`;
     }).join('');
 
     if (this.#error) {

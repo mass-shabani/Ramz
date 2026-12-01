@@ -1,0 +1,50 @@
+﻿.favorite-btn:hover{
+  transform: scale(1.12);
+}
+.favorite-btn--active{
+  /* Active color is set inline by the serializer (#fbbf24).
+     This class exists for future CSS-only refinements. */
+}
+
+/* --- Footer averages ------------------------------------------------- */
+.coins-averages{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  margin-top: 8px;
+  background: var(--panel);
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 var(--radius) var(--radius);
+  font-size: 12px;
+}
+.coins-averages-item{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.coins-averages-label{
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.coins-averages-value{
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Reduced motion ------------------------------------------------- */
+@media (prefers-reduced-motion: reduce){
+  .coins-tab,
+  .coin-cell,
+  .favorite-btn{
+    transition: none;
+  }
+  .favorite-btn:hover{
+    transform: none;
+  }
+}

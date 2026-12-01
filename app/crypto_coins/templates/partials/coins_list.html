@@ -62,9 +62,9 @@
     <button slot="header-actions"
             type="button"
             class="btn-ghost"
+            id="coinsRefreshBtn"
             style="height: 36px; padding: 0 14px; border-radius: 10px;
-                   font-size: 12px;"
-            onclick="document.getElementById('coinsListTable').reload();">
+                   font-size: 12px;">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round"
            stroke-linejoin="round"
@@ -75,9 +75,12 @@
       Refresh
     </button>
 
+    {# endpoint removed in TASK 79.9.7 — coins_list.js fetches
+       manually so it can send {tab, sort} in the POST body and
+       read {tab, averages} from the response. setColumns()/setData()
+       are called by JS after each fetch. #}
     <ramz-table
       id="coinsListTable"
-      endpoint="/crypto/coins/api/list"
       empty-text="No coins available yet. Click Refresh or wait for the next poll.">
     </ramz-table>
 

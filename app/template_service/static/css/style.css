@@ -4498,3 +4498,60 @@ reveal-on-hover behaviour is preserved via JS below. */
     transform: none;
   }
 }
+
+/* ==========================================================================
+    crypto coins — sort dropdown + averages state
+   ========================================================================== 
+   TASK 79.9.7 — sort dropdown (rendered dynamically by
+   coins_list.js) and colored averages footer values. */
+
+.coins-sort-dropdown{
+  position: fixed;
+  z-index: 9999;
+  min-width: 160px;
+  padding: 4px;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--glass-shadow);
+}
+.coins-sort-option{
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 100ms ease, color 100ms ease;
+}
+.coins-sort-option:hover{
+  background: var(--panel-2);
+  color: var(--text);
+}
+.coins-sort-option.is-current{
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.coins-averages-value{
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.coins-averages-value.is-up      { color: var(--success); }
+.coins-averages-value.is-down    { color: var(--danger);  }
+.coins-averages-value.is-neutral { color: var(--muted);   }
+
+@media (prefers-reduced-motion: reduce){
+  .coins-sort-option{
+    transition: none;
+  }
+}
