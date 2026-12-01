@@ -318,6 +318,282 @@ def _format_pct(value) -> str:
     )
 
 
+# TASK 79.9.3 — display units for each quote currency.
+# (symbol, position) where position ∈ {"prefix", "suffix_small"}.
+# Future additions: EUR → ("€", "prefix"), AED → ("د.إ", "suffix_small"), etc.
+_QUOTE_UNITS = {
+    "USD":   ("$",    "prefix"),
+    "USDT":  ("₮",    "prefix"),
+    "USDC":  ("$",    "prefix"),
+    "RLS":   ("ریال", "suffix_small"),
+    "IRR":   ("ریال", "suffix_small"),
+    "TOMAN": ("ت",    "suffix_small"),
+}
+
+
+def _format_change_with_icon(value) -> str:
+    """
+    TASK 79.9.3 — Format a 24h change % with a colored up/down
+    icon. Returns an HTML string (column type must be "html").
+
+    Colors (per UI spec):
+        positive → green + up-arrow svg
+        negative → red + down-arrow svg
+        zero/None → grey, no icon
+    """
+    if value is None:
+        return ""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if v > 0:
+        color = "#34d399"
+        svg = (
+            '<svg viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="2.4" '
+            'stroke-linecap="round" stroke-linejoin="round" '
+            'style="width:10px;height:10px;">'
+            '<path d="m6 15 6-6 6 6"/></svg>'
+        )
+        text = f"{v:.2f}%"
+    elif v < 0:
+        color = "#fb7185"
+        svg = (
+            '<svg viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="2.4" '
+            'stroke-linecap="round" stroke-linejoin="round" '
+            'style="width:10px;height:10px;">'
+            '<path d="m6 9 6 6 6-6"/></svg>'
+        )
+        text = f"{abs(v):.2f}%"
+    else:
+        color = "#94a3b8"
+        svg = ""
+        text = "0.00%"
+    return (
+        f'<span class="price-change" style="color:{color};'
+        f'display:inline-flex;align-items:center;gap:2px;'
+        f'font-size:11px;line-height:1;">{svg}{text}</span>'
+    )
+
+
+def _format_price_with_unit(value, quote: str) -> str:
+    """
+    TASK 79.9.3 — Format a price with its currency unit (HTML).
+
+    Prefix units: $100 (USD, USDT)
+    Suffix units (rendered small): 1000 ریال / 500 ت
+    Unknown quote: numeric-only (no unit).
+    """
+    if value is None:
+        return "—"
+    numeric = _format_price(value, quote)
+    if numeric == "—":
+        return "—"
+    unit = _QUOTE_UNITS.get((quote or "").upper())
+    if not unit:
+        return numeric
+    symbol, position = unit
+    if position == "prefix":
+        return f"{symbol}{numeric}"
+    if position == "suffix_small":
+        return (
+            f'{numeric} <span style="font-size:10px;'
+            f'opacity:0.75;">{symbol}</span>'
+        )
+    return f"{numeric} {symbol}"
+
+
+def _format_provider_cell(price, change, quote: str) -> str:
+    """
+    TASK 79.9.3 — Combine price and change % in one cell.
+    Layout: price (large) on top, change (small) below.
+    Used by the Nobitex and CoinGecko columns.
+    """
+    price_html = _format_price_with_unit(price, quote)
+    change_html = _format_change_with_icon(change)
+    if not change_html:
+        return (
+            f'<div class="price-cell">'
+            f'<div class="price-value">{price_html}</div>'
+            f'</div>'
+        )
+    return (
+        f'<div class="price-cell">'
+        f'<div class="price-value">{price_html}</div>'
+        f'<div class="price-change-row" style="margin-top:2px;">'
+        f'{change_html}</div>'
+        f'</div>'
+    )
+
+
+def _format_coin_cell(
+    icon_url, initials: str, name: str, canonical: str
+) -> str:
+    """
+    TASK 79.9.3 — Coin cell: icon (or fallback initials) + name
+    (linked to detail) + canonical.
+
+    The link target (`?section=coin&canonical=X`) is wired to the
+    coin detail page in TASK 79.11; until then it changes the URL
+    but shows the default panel content.
+    """
+    safe_initials  = _html_escape(initials)
+    safe_name      = _html_escape(name)
+    safe_canonical = _html_escape(canonical)
+    safe_href      = _html_escape(
+        f"?section=coin&canonical={canonical}"
+    )
+
+    if icon_url:
+        safe_icon = _html_escape(icon_url)
+        avatar = (
+            f'<img src="{safe_icon}" alt="" '
+            f'loading="lazy" '
+            f'style="width:28px;height:28px;border-radius:50%;'
+            f'object-fit:cover;flex-shrink:0;" />'
+        )
+    else:
+        avatar = (
+            f'<div class="avatar avatar--indigo" '
+            f'style="width:28px;height:28px;border-radius:50%;'
+            f'display:flex;align-items:center;justify-content:center;'
+            f'font-size:11px;font-weight:600;flex-shrink:0;">'
+            f'{safe_initials}</div>'
+        )
+
+    return (
+        f'<div class="coin-cell" style="display:flex;'
+        f'align-items:center;gap:10px;">'
+        f'{avatar}'
+        f'<div class="coin-cell-text" style="display:flex;'
+        f'flex-direction:column;line-height:1.2;min-width:0;">'
+        f'<a href="{safe_href}" class="coin-name-link" '
+        f'style="color:inherit;text-decoration:none;'
+        f'font-weight:600;white-space:nowrap;'
+        f'overflow:hidden;text-overflow:ellipsis;">'
+        f'{safe_name}</a>'
+        f'<span class="coin-canonical" style="font-size:11px;'
+        f'opacity:0.7;">{safe_canonical}</span>'
+        f'</div>'
+        f'</div>'
+    )
+
+
+def _get_change_for_provider(coin: CoinData, provider: str):
+    """
+    TASK 79.9.3 — Extract the 24h change for a provider from
+    `coin.changes`. Returns None if not present.
+
+    Consumers iterate the provider's timeframe dict, so adding
+    future timeframes (1h, 7d, ...) does not require touching this
+    helper — callers can pass the timeframe they want.
+    """
+    ch = (getattr(coin, "changes", None) or {}).get(provider)
+    if not isinstance(ch, dict):
+        return None
+    return ch.get("24h")
+
+
+def _compute_averages(coins: list) -> dict:
+    """
+    TASK 79.9.3 — Average 24h change per provider across all
+    coins (unfiltered). Used by the table footer.
+
+    Returns: {provider: float} — only for providers that have at
+    least one coin with a non-None 24h change.
+    """
+    sums: dict[str, list] = {}
+    for c in coins:
+        changes = getattr(c, "changes", None) or {}
+        for provider, tf_map in changes.items():
+            if not isinstance(tf_map, dict):
+                continue
+            pct = tf_map.get("24h")
+            if pct is None:
+                continue
+            try:
+                sums.setdefault(provider, []).append(float(pct))
+            except (TypeError, ValueError):
+                continue
+    result: dict = {}
+    for provider, values in sums.items():
+        if values:
+            result[provider] = sum(values) / len(values)
+    return result
+
+
+def _make_sort_key(sort_spec: dict):
+    """
+    TASK 79.9.3 — Build a sort key function from a per-column spec.
+
+    sort_spec: {column: mode}
+        column ∈ {"nobitex", "coingecko", "_reference",
+                  "<any provider name>"}
+        mode   ∈ {"default", "price_desc", "price_asc",
+                  "change_desc", "change_asc"}
+
+    Multiple columns are applied in insertion order (first entry
+    is the primary key). `_reference` ignores change modes (the
+    reference column only exposes price sort, per spec).
+
+    Returns:
+        A callable key function if sort_spec has at least one
+        non-"default" entry, else None (caller uses default sort).
+    """
+    specs = [
+        (col, mode)
+        for col, mode in (sort_spec or {}).items()
+        if isinstance(col, str) and mode and mode != "default"
+    ]
+    if not specs:
+        return None
+
+    def key_fn(coin: CoinData):
+        parts: list = []
+        for col, mode in specs:
+            price = None
+            change = None
+
+            if col == "_reference":
+                for alt in ("USDT", "USD", "RLS"):
+                    if alt in coin.reference_prices:
+                        price = coin.reference_prices[alt]
+                        break
+            else:
+                price, _ = _pick_provider_quote_price(
+                    coin, col, ("USDT", "USD", "RLS")
+                )
+                change = _get_change_for_provider(coin, col)
+
+            if mode in ("price_desc", "price_asc"):
+                val = price
+                desc = (mode == "price_desc")
+            elif mode in ("change_desc", "change_asc"):
+                val = change
+                desc = (mode == "change_desc")
+            else:
+                val = None
+                desc = False
+
+            try:
+                v = float(val) if val is not None else None
+            except (TypeError, ValueError):
+                v = None
+
+            if v is None:
+                sort_val = float("-inf") if desc else float("inf")
+            else:
+                sort_val = -v if desc else v
+            parts.append(sort_val)
+
+        parts.extend(_sort_key(coin))
+        return tuple(parts)
+
+    return key_fn
+
+
 def _pick_provider_quote_price(
     coin: CoinData,
     provider: str,
@@ -377,8 +653,8 @@ def _serialize_coin_row(
         f'title="{fav_title}" '
         f'aria-label="{fav_title}" '
         f'style="background:transparent;border:none;'
-        f'cursor:pointer;font-size:18px;line-height:1;'
-        f'padding:4px 6px;color:{fav_color};'
+        f'cursor:pointer;font-size:22px;line-height:1;'
+        f'padding:4px 8px;color:{fav_color};'
         f'transition:color 120ms;">{fav_icon}</button>'
     )
 
@@ -403,14 +679,16 @@ def _serialize_coin_row(
                 break
 
     # Nobitex price (USDT preferred, else RLS)
-    nobitex_price, _ = _pick_provider_quote_price(
+    nobitex_price, nobitex_quote = _pick_provider_quote_price(
         coin, "nobitex", ("USDT", "RLS")
     )
+    nobitex_change = _get_change_for_provider(coin, "nobitex")
 
     # CoinGecko price (USD preferred)
-    coingecko_price, _ = _pick_provider_quote_price(
+    coingecko_price, coingecko_quote = _pick_provider_quote_price(
         coin, "coingecko", ("USD",)
     )
+    coingecko_change = _get_change_for_provider(coin, "coingecko")
 
     # Sources count as a badge
     sources = coin.sources or []
@@ -432,17 +710,18 @@ def _serialize_coin_row(
 
     return {
         "_favorite":   fav_html,
-        "_coin": {
-            "initials":    initials,
-            "name":        name,
-            "email":       canonical,
-            "avatarClass": "avatar--indigo",
-        },
-        "_nobitex":    _format_price(nobitex_price, "USDT"),
-        "_coingecko":  _format_price(coingecko_price, "USD"),
+        "_coin":       _format_coin_cell(
+            coin.icon_url, initials, name, canonical
+        ),
+        "_nobitex":    _format_provider_cell(
+            nobitex_price, nobitex_change, nobitex_quote or "USDT"
+        ),
+        "_coingecko":  _format_provider_cell(
+            coingecko_price, coingecko_change, coingecko_quote or "USD"
+        ),
         "_spread":     _format_pct(spread),
         "_sources":    sources_badge,
-        "_reference":  _format_price(reference_price, currency),
+        "_reference":  _format_price_with_unit(reference_price, currency),
     }
 
 
@@ -566,6 +845,43 @@ def register_routes(
                 "Coins service unavailable.",
             )
 
+        # TASK 79.9.3 — parse optional `tab` and `sort` from body.
+        # Both are backward-compatible: absent → defaults below.
+        content_type = (
+            request.headers.get("content-type") or ""
+        ).lower()
+        body: dict = {}
+        try:
+            if "application/json" in content_type:
+                parsed_body = await request.json()
+                if isinstance(parsed_body, dict):
+                    body = parsed_body
+            elif (
+                "multipart/form-data" in content_type
+                or "application/x-www-form-urlencoded" in content_type
+            ):
+                form = await request.form()
+                body = dict(form)
+        except Exception:
+            body = {}
+
+        tab_requested = str(body.get("tab") or "").strip().lower()
+        if tab_requested not in ("favorites", "all"):
+            tab_requested = ""
+
+        sort_spec_raw = body.get("sort")
+        sort_spec: dict = {}
+        if isinstance(sort_spec_raw, dict):
+            sort_spec = sort_spec_raw
+        elif isinstance(sort_spec_raw, str) and sort_spec_raw.strip():
+            try:
+                import json as _json_mod
+                parsed_sort = _json_mod.loads(sort_spec_raw)
+                if isinstance(parsed_sort, dict):
+                    sort_spec = parsed_sort
+            except Exception:
+                sort_spec = {}
+
         # Refresh (debounced in CoinsService → refresh_now(force=False))
         # Only if no data yet — otherwise rely on the poller snapshot.
         try:
@@ -619,11 +935,30 @@ def register_routes(
                 "Failed to load coins.",
             )
 
-        # Sort by price descending (approximates market cap)
+        # TASK 79.9.3 — averages (always from ALL coins, pre-filter)
+        averages = _compute_averages(coins)
+
+        # TASK 79.9.3 — tab filter
+        tab = tab_requested or ("favorites" if favorites_set else "all")
+        if tab == "favorites":
+            filtered = [
+                c for c in coins
+                if c.canonical and c.canonical.upper() in favorites_set
+            ]
+            if not filtered:
+                tab = "all"
+            else:
+                coins = filtered
+
+        # TASK 79.9.3 — sort (per-column spec from body, else default)
         try:
-            coins_sorted = sorted(coins, key=_sort_key)
+            custom_key = _make_sort_key(sort_spec)
+            if custom_key is not None:
+                coins_sorted = sorted(coins, key=custom_key)
+            else:
+                coins_sorted = sorted(coins, key=_sort_key)
         except Exception:
-            coins_sorted = coins
+            coins_sorted = sorted(coins, key=_sort_key)
 
         # Serialize
         rows = [
@@ -678,29 +1013,34 @@ def register_routes(
              "type": "html",      "align": "center",
              "className": "favorite-cell"},
             {"key": "_coin",      "label": "Coin",
-             "type": "avatar"},
+             "type": "html"},
             {"key": "_nobitex",   "label": "Nobitex",
-             "type": "text",      "align": "right",
-             "className": "amount"},
+             "type": "html",      "align": "right",
+             "className": "amount",
+             "sortable": True, "sortKey": "nobitex"},
             {"key": "_coingecko", "label": "CoinGecko",
-             "type": "text",      "align": "right",
-             "className": "amount"},
+             "type": "html",      "align": "right",
+             "className": "amount",
+             "sortable": True, "sortKey": "coingecko"},
             {"key": "_spread",    "label": "Spread %",
              "type": "html",      "align": "right",
              "className": "amount"},
             {"key": "_reference", "label": f"Reference ({currency})",
-             "type": "text",      "align": "right",
-             "className": "amount"},
+             "type": "html",      "align": "right",
+             "className": "amount",
+             "sortable": True, "sortKey": "_reference"},
         ]
 
         return http_api.JSONResponse(
             content={
                 "status":   "success",
                 "currency": currency,
+                "tab":      tab,
                 "total":    len(rows),
                 "has_data": coins_service.has_data(),
                 "columns":  columns,
                 "rows":     rows,
+                "averages": averages,
             },
             status_code=200,
         )
