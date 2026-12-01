@@ -7,6 +7,45 @@
 
 <div style="display: flex; flex-direction: column; gap: 20px;">
 
+  {# TASK 79.9.4 — Tab bar (Favorites / All Coins).
+     - The HTML structure is added here only; visual styling
+       arrives in TASK 79.9.5, and click handlers + active-state
+       toggling arrive in TASK 79.9.6 (which also persists the
+       choice in `crypto_user_preference` under `coins.tab`).
+     - Server-side default: if `favorites` is non-empty → active
+       tab is "favorites", else "all". TASK 79.9.6 reads the
+       response's `tab` field and reflects it here. #}
+  <div id="coinsTabBar"
+       class="coins-tab-bar"
+       data-active-tab=""
+       role="tablist">
+    <button type="button"
+            class="coins-tab"
+            data-tab="favorites"
+            role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round"
+           style="width:14px;height:14px;">
+        <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+      </svg>
+      <span>Favorites</span>
+    </button>
+    <button type="button"
+            class="coins-tab"
+            data-tab="all"
+            role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round"
+           style="width:14px;height:14px;">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>
+      </svg>
+      <span>All Coins</span>
+    </button>
+  </div>
+
   <ramz-card
     title="Crypto Coins"
     subtitle="Live prices from Nobitex and CoinGecko, with spread and reference">
@@ -50,6 +89,15 @@
       providers (lower is tighter). <strong>Reference</strong> is the
       median price in your preferred currency.
     </p>
+
+    {# TASK 79.9.4 — Footer averages placeholder.
+       Populated by TASK 79.9.6 from `response.averages` (a dict
+       of {provider: mean_24h_change_pct}). Styling in TASK 79.9.5.
+       Hidden by default; TASK 79.9.6 unhides it after populating. #}
+    <div slot="footer"
+         id="coinsAverages"
+         class="coins-averages"
+         style="display:none;"></div>
 
   </ramz-card>
 

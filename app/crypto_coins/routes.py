@@ -463,21 +463,25 @@ def _format_coin_cell(
             f'{safe_initials}</div>'
         )
 
+    # TASK 79.9.4 — wrap the entire cell in the link so that
+    # icon, name and canonical are all part of the clickable area
+    # (per UX spec). The link target `?section=coin&canonical=X`
+    # is wired to the coin detail page in TASK 79.11.
     return (
-        f'<div class="coin-cell" style="display:flex;'
-        f'align-items:center;gap:10px;">'
+        f'<a href="{safe_href}" class="coin-cell" '
+        f'style="display:flex;align-items:center;gap:10px;'
+        f'color:inherit;text-decoration:none;">'
         f'{avatar}'
         f'<div class="coin-cell-text" style="display:flex;'
         f'flex-direction:column;line-height:1.2;min-width:0;">'
-        f'<a href="{safe_href}" class="coin-name-link" '
-        f'style="color:inherit;text-decoration:none;'
+        f'<span class="coin-name" style="color:inherit;'
         f'font-weight:600;white-space:nowrap;'
         f'overflow:hidden;text-overflow:ellipsis;">'
-        f'{safe_name}</a>'
+        f'{safe_name}</span>'
         f'<span class="coin-canonical" style="font-size:11px;'
         f'opacity:0.7;">{safe_canonical}</span>'
         f'</div>'
-        f'</div>'
+        f'</a>'
     )
 
 
