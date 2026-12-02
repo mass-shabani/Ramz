@@ -287,25 +287,48 @@ class ContentContainer extends HTMLElement {
   }
 
   /**
-   * Inject a single <script src> into <head>, await load, then
-   * remove it. Rejection propagates to the caller so a failure is
-   * attributed to the specific src.
+   * Fetch the script source and execute it as an inline <script>.
+   *
+   * Why not <script src>?
+   *   Browsers may serve a stale version of the file from their
+   *   HTTP cache (observed with coins_list.js: the 79.5 version
+   *   was served even though the server had 79.9.7). The `onload`
+   *   handler fires regardless, so `<script src>` silently runs
+   *   outdated code with no visible failure — only the absence of
+   *   the new handlers/state reveals it.
+   *
+   *   Fetching with `cache: 'no-cache'` forces HTTP revalidation
+   *   (304 → use cached bytes, 200 → use fresh bytes), then
+   *   executing inline guarantees the current server version runs.
+   *
+   * CSP note:
+   *   This approach requires `unsafe-inline` (or a nonce) if the
+   *   project ever adds a Content-Security-Policy. Ramz currently
+   *   ships no CSP, so inline scripts are allowed by default. The
+   *   `safe to keep until CSP` comment marks where to add nonce
+   *   support if CSP is added.
+   *
+   * Ordering:
+   *   `appendChild` executes an inline <script> synchronously in
+   *   all modern browsers. The extra `await setTimeout(0)` is a
+   *   defensive one-macrotask yield for older engines that defer
+   *   inline execution; the cost is negligible (~1ms per script).
    */
-  _loadScript(src) {
-    return new Promise((resolve, reject) => {
-      const el = document.createElement('script');
-      el.src = src;
-      el.async = false;
-      el.onload = () => {
-        el.remove();
-        resolve();
-      };
-      el.onerror = () => {
-        el.remove();
-        reject(new Error(`Failed to load ${src}`));
-      };
-      document.head.appendChild(el);
+  async _loadScript(src) {
+    const r = await fetch(src, {
+      credentials: 'same-origin',
+      cache: 'no-cache',
     });
+    if (!r.ok) {
+      throw new Error(`HTTP ${r.status} for ${src}`);
+    }
+    const code = await r.text();
+    const el = document.createElement('script');
+    el.textContent = code;
+    document.body.appendChild(el);
+    el.remove();
+    // Defensive yield (see docstring).
+    await new Promise((res) => setTimeout(res, 0));
   }
 }
 

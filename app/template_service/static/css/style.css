@@ -4555,3 +4555,14 @@ reveal-on-hover behaviour is preserved via JS below. */
     transition: none;
   }
 }
+
+/* TASK 79.9.7-FIX-2 — CSS-driven cursor on sortable headers.
+   Survives any thead.innerHTML re-render (event delegation in
+   coins_list.js handles the click; this handles the visual cue). */
+#coinsListTable thead th[data-sortable="true"]{
+  cursor: pointer;
+  user-select: none;
+}
+#coinsListTable thead th[data-sortable="true"]:hover{
+  color: var(--text);
+}

@@ -193,28 +193,47 @@
     activeDropdown = dd;
   }
 
+  /**
+   * TASK 79.9.7-FIX-2 — event delegation.
+   *
+   * Previous implementation attached one listener per <th> returned
+   * by `querySelectorAll(...)` at a single point in time. If any
+   * operation after that point re-rendered thead (setData,
+   * setLoading, etc. — each may call _renderBody internally), the
+   * listeners were orphaned: new <th> elements replaced the old
+   * ones in the DOM without inheriting any handlers. Clicking a
+   * header produced no response and no error — the handler just
+   * never fired.
+   *
+   * Delegation solves this: one listener on <table> survives any
+   * thead.innerHTML change, because click events from <th> bubble
+   * up to <table>. The `data-sort-delegated` attribute on the
+   * table acts as an idempotency guard so we never attach twice.
+   * Cursor style is delegated to a CSS rule in style.css so it
+   * also survives re-renders without JS intervention.
+   */
   function setupSortHeaders() {
     const table = getTable();
     if (!table) return;
-    const headers = table.querySelectorAll('thead th[data-sortable="true"]');
-    headers.forEach(function (th) {
+
+    if (table.getAttribute('data-sort-delegated') === '1') return;
+    table.setAttribute('data-sort-delegated', '1');
+
+    table.addEventListener('click', function (evt) {
+      const th = evt.target && evt.target.closest
+        ? evt.target.closest('thead th[data-sortable="true"]')
+        : null;
+      if (!th || !table.contains(th)) return;
+
       const sortKey = th.getAttribute('data-sortkey') || '';
       if (!sortKey) return;
 
-      th.style.cursor     = 'pointer';
-      th.style.userSelect = 'none';
-
-      if (th.getAttribute('data-sort-bound') === '1') return;
-      th.setAttribute('data-sort-bound', '1');
-
-      th.addEventListener('click', function (evt) {
-        evt.stopPropagation();
-        if (activeDropdown) {
-          hideSortDropdown();
-          return;
-        }
-        showSortDropdown(th, sortKey);
-      });
+      evt.stopPropagation();
+      if (activeDropdown) {
+        hideSortDropdown();
+        return;
+      }
+      showSortDropdown(th, sortKey);
     });
   }
 
