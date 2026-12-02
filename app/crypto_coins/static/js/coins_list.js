@@ -178,10 +178,16 @@
       btn.addEventListener('click', async function (evt) {
         evt.stopPropagation();
         hideSortDropdown();
+        // TASK 79.9.7-FIX-4 — single-column sort.
+        // Selecting a header's mode replaces the entire sort
+        // object so other headers revert to their default state.
+        // The backend `_make_sort_key` still supports multi-column
+        // sort in the request body; this is a UI decision, not a
+        // backend constraint.
         if (opt.mode === 'default') {
-          delete state.sort[sortKey];
+          state.sort = {};
         } else {
-          state.sort[sortKey] = opt.mode;
+          state.sort = { [sortKey]: opt.mode };
         }
         await persist();
         await fetchAndRender();
@@ -262,6 +268,13 @@
       }
 
       state.tab    = res.data.tab || 'all';
+      // TASK 79.9.7-FIX-3 — sync persisted sort back into local
+      // state so the dropdown checkmark and header indicators
+      // reflect what the server actually applied (may come from
+      // a previous session's `coins/sort_state` preference).
+      if (res.data.sort && typeof res.data.sort === 'object') {
+        state.sort = res.data.sort;
+      }
       state.loaded = true;
 
       if (Array.isArray(res.data.columns)) {

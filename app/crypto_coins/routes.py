@@ -1052,11 +1052,16 @@ def register_routes(
              "sortable": True, "sortKey": "_reference"},
         ]
 
+        # TASK 79.9.7-FIX-3 — echo back the effective sort so the
+        # client can reflect it in the sort dropdown after a page
+        # reload (state persists in DB; without this the dropdown
+        # always shows "default" until the user re-selects).
         return http_api.JSONResponse(
             content={
                 "status":   "success",
                 "currency": currency,
                 "tab":      tab,
+                "sort":     effective_sort,
                 "total":    len(rows),
                 "has_data": coins_service.has_data(),
                 "columns":  columns,

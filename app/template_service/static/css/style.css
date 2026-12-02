@@ -4556,13 +4556,18 @@ reveal-on-hover behaviour is preserved via JS below. */
   }
 }
 
-/* TASK 79.9.7-FIX-2 — CSS-driven cursor on sortable headers.
-   Survives any thead.innerHTML re-render (event delegation in
-   coins_list.js handles the click; this handles the visual cue). */
-#coinsListTable thead th[data-sortable="true"]{
-  cursor: pointer;
+/* TASK 79.9.7-FIX-2/3 — CSS-driven cursor on sortable headers.
+   `!important` is used deliberately: `<ramz-table>` renders a
+   bare `<th>` via innerHTML, and any broader rule from the base
+   theme (e.g. `th { cursor: default }`) can otherwise win when
+   the browser's cascade hits a rule of equal specificity. This
+   is scoped to `[data-sortable="true"]` so only interactive
+   headers get the cursor. */
+#coinsListTable thead th[data-sortable="true"],
+#coinsListTable thead th[data-sortable="true"] *{
+  cursor: pointer !important;
   user-select: none;
 }
 #coinsListTable thead th[data-sortable="true"]:hover{
-  color: var(--text);
+  color: var(--text) !important;
 }
