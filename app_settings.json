@@ -63,7 +63,7 @@
     "show_banner": true,
     "hide_log_tags": [],
     "hide_log_levels": [],
-    "debug_mode": false,
+    "debug_mode": true,
     "log_color": "default"
   },
   "information": {

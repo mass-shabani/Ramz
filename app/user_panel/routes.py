@@ -255,12 +255,41 @@ def register_routes(
         except Exception:
             content_scripts_map = {}
 
+        # TASK 79.10 — section routing.
+        # `/panel?section=X` selects which partial is loaded initially.
+        # The mapping is centralized here so adding a new section (e.g.
+        # "coin" detail in TASK 79.11) only needs a new entry here; the
+        # template and JS pick it up automatically via `section_endpoints`.
+        section_endpoints = {
+            "dashboard":   "/panel/dashboard",
+            "markets":     "/crypto/coins/partials/list",
+            "analytics":   "/panel/analytics",
+            "predictions": "/panel/predictions",
+            "portfolio":   "/panel/portfolio",
+            "alerts":      "/panel/alerts",
+            "settings":    "/panel/settings",
+        }
+        try:
+            requested_section = (
+                request.query_params.get("section") or ""
+            ).strip().lower()
+        except Exception:
+            requested_section = ""
+        active_section = (
+            requested_section
+            if requested_section in section_endpoints
+            else "dashboard"
+        )
+        initial_endpoint = section_endpoints[active_section]
+
         context = {
             "module_name":         "user_panel",
             "current_user":        current_user,
             "user_name":           _display_name(current_user),
             "user_initials":       _initials(_display_name(current_user)),
-            "initial_endpoint":    "/panel/dashboard",
+            "initial_endpoint":    initial_endpoint,
+            "active_section":      active_section,
+            "section_endpoints":   section_endpoints,
             "content_scripts_map": content_scripts_map,
         }
 
