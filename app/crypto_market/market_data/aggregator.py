@@ -200,22 +200,36 @@ class Aggregator:
         self,
         rows: list[ProviderCoin],
         target_quote: str,
-        fx_usd_rls: Optional[Decimal],
+        reference_prices: dict[str, Decimal],
     ) -> Optional[float]:
         """
-        TASK 79.9.2 — Dispersion of provider prices converted to
-        `target_quote`. Supersedes `_dispersion()` (which remains as
-        dead code for backward compatibility).
+        TASK 79.6-FIX — Dispersion of provider prices converted to
+        `target_quote`, using market-implied conversion rates from
+        `reference_prices` (NOT an external FX rate).
 
-        Algorithm (per target_quote):
+        Why reference-implied conversion?
+            The previous version (TASK 79.9.2) converted via an
+            external `fx_usd_rls` rate. When that rate differed from
+            the market-implied rate (e.g. 3,000,000 vs. the actual
+            ~1,000,000 RLS/USD used by Nobitex's own USDT/RLS pair),
+            every multi-provider coin reported a systematic ~108%
+            spread — because converting a Rial price with the wrong
+            rate inflates it by the ratio of the two rates.
+
+            Reference prices are the per-quote medians of provider
+            prices, so they *are* the market-implied rates. Using
+            their ratios guarantees self-consistency: a provider
+            whose price equals the reference price converts back to
+            the same value in any target quote.
+
+        Algorithm:
             1. Group rows by provider.
             2. For each provider, pick one price:
-                 • the native target_quote price if the provider reports
-                   it, else
-                 • the converted price from any other quote it reports.
-            3. If fewer than two providers contributed → return 0.0
-               (single source = no observable spread, not "unknown").
-            4. Compute median of the converted prices.
+                 • the native target_quote price if reported, else
+                 • `pc.price × ref[target_quote] / ref[pc.quote]`.
+            3. If fewer than two providers contributed → 0.0
+               (single source = no observable spread).
+            4. Median of the converted prices.
             5. Mean of all pairwise absolute differences / median × 100.
 
         Returns:
@@ -226,14 +240,12 @@ class Aggregator:
         if not rows:
             return None
 
-        # --- 1. Group by provider (skip empty provider names) ---
         by_provider: dict[str, list[ProviderCoin]] = defaultdict(list)
         for pc in rows:
             if not pc.provider:
                 continue
             by_provider[pc.provider].append(pc)
 
-        # --- 2. One price per provider ---
         converted_prices: list[Decimal] = []
         for provider, provider_rows in by_provider.items():
             native = next(
@@ -245,23 +257,20 @@ class Aggregator:
                 converted_prices.append(native)
                 continue
 
-            # Try to convert from one of the provider's other quotes.
             conv: Optional[Decimal] = None
             for pc in provider_rows:
-                c = self._convert_price_to_quote(
-                    pc.price, pc.quote, target_quote, fx_usd_rls
-                )
-                if c is not None:
-                    conv = c
+                ref_from = reference_prices.get(pc.quote)
+                ref_to   = reference_prices.get(target_quote)
+                if (ref_from is not None and ref_from > 0
+                        and ref_to is not None and ref_to > 0):
+                    conv = pc.price * (ref_to / ref_from)
                     break
             if conv is not None:
                 converted_prices.append(conv)
 
-        # --- 3. Single source → no spread to show ---
         if len(converted_prices) < 2:
             return 0.0
 
-        # --- 4. Median ---
         converted_prices.sort()
         n = len(converted_prices)
         if n % 2 == 1:
@@ -271,7 +280,6 @@ class Aggregator:
         if median == 0:
             return None
 
-        # --- 5. Mean pairwise absolute difference / median × 100 ---
         total_diff = Decimal(0)
         total_pairs = 0
         for i in range(n):
@@ -342,16 +350,16 @@ class Aggregator:
         # the full set of target quotes.
         reference_prices = self._fill_quotes(reference_prices, fx_usd_rls)
 
-        # --- 5. price_dispersion_pct (TASK 79.9.2) ---
-        # Compute dispersion per target quote by converting every
-        # provider's price to that quote via FX rates (not via
-        # reference prices — see _convert_price_to_quote).
-        # Single-source coins yield 0.0 (not None) so the UI can show
-        # "0.00%" instead of an em-dash.
+        # --- 5. price_dispersion_pct (TASK 79.6-FIX) ---
+        # Dispersion is computed from reference prices (per-quote
+        # medians), which are inherently market-implied conversion
+        # rates. This replaces TASK 79.9.2's FX-based conversion,
+        # which produced a systematic ~108% spread whenever the
+        # external `fx_usd_rls` disagreed with the market rate.
         price_dispersion_pct: dict[str, Optional[float]] = {}
         for target_quote in reference_prices.keys():
             price_dispersion_pct[target_quote] = self._dispersion_converted(
-                rows, target_quote, fx_usd_rls
+                rows, target_quote, reference_prices
             )
 
         # --- 6. available_quotes (sorted, JSON-friendly) ---
