@@ -129,5 +129,16 @@ class CoinData:
     # will land here without any type change.
     changes:    dict[str, dict[str, Optional[float]]] = field(default_factory=dict)
 
+    # TASK 79.6-FIX-3 — pair-wise provider spreads.
+    # `spread_aggregate_pct`: mean of every (provider, quote) pair
+    #   spread for this coin. None when fewer than 2 convertable
+    #   observations exist.
+    # `spread_pairs`: full detail — one entry per pair, with the
+    #   two providers, their quotes, and the computed spread.
+    # `price_dispersion_pct` above is kept for backward compat
+    #   (mean per quote side); new code should read the fields here.
+    spread_aggregate_pct: Optional[float] = None
+    spread_pairs:         list[dict] = field(default_factory=list)
+
 
 __all__ = ["ProviderPrice", "CoinData"]

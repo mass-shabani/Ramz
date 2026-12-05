@@ -528,6 +528,24 @@ def _serialize_coin(coin) -> dict:
             quote: (float(pct) if pct is not None else None)
             for quote, pct in coin.price_dispersion_pct.items()
         },
+        # TASK 79.6-FIX-3 — pair-wise spreads. `spread_pairs`
+        # carries the full detail (one entry per provider pair);
+        # `spread_aggregate_pct` is the mean across all pairs.
+        "spread_aggregate_pct": (
+            float(coin.spread_aggregate_pct)
+            if getattr(coin, "spread_aggregate_pct", None) is not None
+            else None
+        ),
+        "spread_pairs": [
+            {
+                "provider_a": p.get("provider_a"),
+                "quote_a":    p.get("quote_a"),
+                "provider_b": p.get("provider_b"),
+                "quote_b":    p.get("quote_b"),
+                "spread_pct": p.get("spread_pct"),
+            }
+            for p in (getattr(coin, "spread_pairs", None) or [])
+        ],
         "available_quotes": list(coin.available_quotes),
         "sources":          list(coin.sources),
         "updated_at": (

@@ -294,6 +294,181 @@ class Aggregator:
         return float(mean_diff / median * 100)
 
 
+    def _compute_pair_spreads(
+        self,
+        rows: list[ProviderCoin],
+        fx_usd_rls: Optional[Decimal],
+    ) -> dict:
+        """
+        TASK 79.6-FIX-3 — pair-wise spreads between distinct
+        (provider, quote) observations of the same canonical coin.
+
+        Two earlier approaches failed:
+            • 79.9.2 — convert to target quote via external fx.
+              Produced ~108% whenever fx disagreed with the market.
+            • 79.6-FIX — convert via reference-implied rates.
+              Collapsed to 0 because each quote had a single
+              provider, making the median tautologically equal to
+              that provider's price.
+
+        This version uses, in order of preference:
+            1. The *source provider's own* implied rate — e.g. if
+               Nobitex supplies both RLS and USDT prices for BTC,
+               its RLS/USDT ratio is the "ground truth" for the
+               pair (Nobitex vs. CoinGecko).
+            2. Any provider's implied rate (cross-provider).
+            3. The USDT ≈ USD peg (1:1).
+            4. The external fx_usd_rls (USD ↔ RLS only).
+
+        Pairs that cannot be converted are skipped (not counted
+        as 0), so a coin with a single provider yields aggregate
+        = None (logical null for the UI).
+
+        Returns:
+            {
+                "aggregate": Optional[float],
+                "per_quote": dict[str, float],
+                "pairs":     list[dict],
+            }
+        """
+        if not rows:
+            return {"aggregate": None, "per_quote": {}, "pairs": []}
+
+        # --- Build provider-implied rates ---
+        # implied[(provider, from_q, to_q)] = how many `to_q` units
+        # is 1 `from_q` unit, according to this provider's own
+        # prices for THIS canonical coin.
+        # Derivation: (price_in_from_q / 1 coin) and
+        #             (price_in_to_q   / 1 coin) →
+        #             1 from_q = (to_q.price / from_q.price) to_q units.
+        by_provider: dict[str, list[ProviderCoin]] = defaultdict(list)
+        for pc in rows:
+            if not pc.provider or not pc.quote:
+                continue
+            if pc.price is None or pc.price <= 0:
+                continue
+            by_provider[pc.provider].append(pc)
+
+        implied: dict[tuple, Decimal] = {}
+        for provider, prov_rows in by_provider.items():
+            for pq_from in prov_rows:
+                for pq_to in prov_rows:
+                    if pq_from.quote == pq_to.quote:
+                        continue
+                    if pq_from.price <= 0:
+                        continue
+                    implied[(provider, pq_from.quote, pq_to.quote)] = (
+                        pq_to.price / pq_from.price
+                    )
+
+        def _norm(q: str) -> str:
+            return "USD" if q == "USDT" else q
+
+        def convert(
+            price: Decimal,
+            from_q: str,
+            to_q: str,
+            prefer_provider: Optional[str] = None,
+        ) -> Optional[Decimal]:
+            """Convert `price` from `from_q` to `to_q` in priority
+            order (see method docstring)."""
+            if from_q == to_q:
+                return price
+
+            # 1a. Preferred provider's own implied rate.
+            if prefer_provider is not None:
+                key = (prefer_provider, from_q, to_q)
+                if key in implied:
+                    return price * implied[key]
+
+            # 1b. Any provider's implied rate.
+            for (prov, fq, tq), rate in implied.items():
+                if fq == from_q and tq == to_q:
+                    return price * rate
+
+            # 2. USDT ≈ USD peg.
+            if _norm(from_q) == _norm(to_q):
+                return price
+
+            # 3. External FX (USD ↔ RLS only).
+            if fx_usd_rls is not None and fx_usd_rls > 0:
+                fq_n, tq_n = _norm(from_q), _norm(to_q)
+                if fq_n == "USD" and tq_n == "RLS":
+                    return price * fx_usd_rls
+                if fq_n == "RLS" and tq_n == "USD":
+                    return price / fx_usd_rls
+
+            return None
+
+        # --- Iterate all pairs of distinct providers ---
+        items: list[ProviderCoin] = []
+        for pc in rows:
+            if not pc.provider or not pc.quote:
+                continue
+            if pc.price is None or pc.price <= 0:
+                continue
+            items.append(pc)
+
+        pairs: list[dict] = []
+        per_quote_sums: dict[str, list[float]] = defaultdict(list)
+
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                a = items[i]
+                b = items[j]
+                if a.provider == b.provider:
+                    continue
+
+                if a.quote == b.quote:
+                    avg = (a.price + b.price) / 2
+                    if avg <= 0:
+                        continue
+                    spread_pct = float(
+                        abs(a.price - b.price) / avg * 100
+                    )
+                else:
+                    b_conv = convert(
+                        b.price, b.quote, a.quote,
+                        prefer_provider=b.provider,
+                    )
+                    if b_conv is None:
+                        continue
+                    avg = (a.price + b_conv) / 2
+                    if avg <= 0:
+                        continue
+                    spread_pct = float(
+                        abs(a.price - b_conv) / avg * 100
+                    )
+
+                pairs.append({
+                    "provider_a": a.provider,
+                    "quote_a":    a.quote,
+                    "provider_b": b.provider,
+                    "quote_b":    b.quote,
+                    "spread_pct": round(spread_pct, 4),
+                })
+                per_quote_sums[a.quote].append(spread_pct)
+                if b.quote != a.quote:
+                    per_quote_sums[b.quote].append(spread_pct)
+
+        if not pairs:
+            return {"aggregate": None, "per_quote": {}, "pairs": []}
+
+        aggregate = (
+            sum(p["spread_pct"] for p in pairs) / len(pairs)
+        )
+        per_quote = {
+            q: round(sum(vals) / len(vals), 4)
+            for q, vals in per_quote_sums.items()
+            if vals
+        }
+
+        return {
+            "aggregate": round(aggregate, 4),
+            "per_quote": per_quote,
+            "pairs":     pairs,
+        }
+
     def _build_coin_data(
         self,
         canonical: str,
@@ -350,17 +525,18 @@ class Aggregator:
         # the full set of target quotes.
         reference_prices = self._fill_quotes(reference_prices, fx_usd_rls)
 
-        # --- 5. price_dispersion_pct (TASK 79.6-FIX) ---
-        # Dispersion is computed from reference prices (per-quote
-        # medians), which are inherently market-implied conversion
-        # rates. This replaces TASK 79.9.2's FX-based conversion,
-        # which produced a systematic ~108% spread whenever the
-        # external `fx_usd_rls` disagreed with the market rate.
-        price_dispersion_pct: dict[str, Optional[float]] = {}
-        for target_quote in reference_prices.keys():
-            price_dispersion_pct[target_quote] = self._dispersion_converted(
-                rows, target_quote, reference_prices
-            )
+        # --- 5. spread computation (TASK 79.6-FIX-3) ---
+        # Pair-wise spreads between distinct (provider, quote)
+        # observations. Uses provider-implied conversion rates
+        # first, then the external fx_usd_rls only when needed.
+        # `price_dispersion_pct` remains populated for backward
+        # compatibility (mean per quote side); the new fields
+        # (`spread_aggregate_pct`, `spread_pairs`) carry the full
+        # picture.
+        spread_info = self._compute_pair_spreads(rows, fx_usd_rls)
+        price_dispersion_pct: dict[str, Optional[float]] = (
+            spread_info["per_quote"]
+        )
 
         # --- 6. available_quotes (sorted, JSON-friendly) ---
         available_quotes = sorted(reference_prices.keys())
@@ -399,6 +575,8 @@ class Aggregator:
             sources=sorted(sources),
             updated_at=latest_updated_at,
             changes=changes_by_provider,
+            spread_aggregate_pct=spread_info["aggregate"],
+            spread_pairs=spread_info["pairs"],
         )
 
     # ----------------------------------------------------------
