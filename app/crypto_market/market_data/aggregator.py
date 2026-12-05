@@ -115,8 +115,16 @@ class Aggregator:
         if not provider_coins:
             return []
 
-        # 1. Extract FX rate (USD → RLS) if present
-        fx_usd_rls = self._extract_fx_usd_rls(provider_coins)
+        # 1. FX rate (USD → RLS) — TASK 79.6-FIX-4.
+        # Primary: market-derived (from cross-coin analysis).
+        # Fallback: config/mock (only when market data is
+        # insufficient, e.g. the very first poll cycle).
+        # The mock is no longer on the critical path — it cannot
+        # track the market automatically, and being static is
+        # exactly what caused the earlier 108% spread.
+        config_fx = self._extract_fx_usd_rls(provider_coins)
+        market_fx = self._derive_market_fx_usd_rls(provider_coins)
+        fx_usd_rls = market_fx if market_fx is not None else config_fx
 
         # 2. Group non-currency rows by canonical
         by_canonical: dict[str, list[ProviderCoin]] = defaultdict(list)
@@ -648,6 +656,91 @@ class Aggregator:
     # ----------------------------------------------------------
     # FX
     # ----------------------------------------------------------
+    def _derive_market_fx_usd_rls(
+        self, coins: list[ProviderCoin]
+    ) -> Optional[Decimal]:
+        """
+        TASK 79.6-FIX-4 — Derive the USD→RLS rate from cross-coin
+        market data.
+
+        Why not rely on the config/mock FX source?
+            The mock rate is a static placeholder. In the current
+            environment it was 900,000 RLS/USD while the market
+            rate implied by Nobitex's own USDT/RLS pairs was
+            ~3,030,000 — a 3.37× gap that pushed every RLS↔USD
+            spread to ~108%. The mock can never track the market
+            automatically, so it must not be on the critical path.
+
+        How:
+            Iterate every non-currency canonical that has both a
+            CoinGecko USD price and a Nobitex RLS price; each gives
+            `implied = RLS / USD`. Also include every canonical
+            that has both a Nobitex USDT price and a Nobitex RLS
+            price (`implied = RLS / USDT`). Take the median — no
+            single coin (including USDT itself) can dominate.
+
+            For USDT (a stablecoin) this yields the fair-market fx
+            rate: the median is dominated by BTC/ETH/etc., not by
+            USDT's own premium/discount. So comparing USDT's
+            Nobitex RLS price against `USDT_USD × fx` measures
+            USDT's real Nobitex premium, not an artifact of a
+            stale mock.
+
+        USDT ≈ USD peg:
+            `implied = RLS / USDT` is treated as a USD/RLS rate
+            because USDT tracks the dollar within sub-percent. The
+            approximation is the same one already documented in
+            `_fill_quotes` and `_convert_price_to_quote`.
+
+        Returns:
+            Decimal of RLS per 1 USD (median), or None if no coin
+            has both quotes yet (e.g. very first poll cycle before
+            any USDT/RLS pair was observed).
+        """
+        if not coins:
+            return None
+
+        by_canonical: dict[str, dict[str, dict[str, Decimal]]] = (
+            defaultdict(lambda: defaultdict(dict))
+        )
+        for pc in coins:
+            if not pc or not pc.canonical:
+                continue
+            if pc.canonical in self._currency_canonicals:
+                continue
+            if not pc.provider or not pc.quote:
+                continue
+            if pc.price is None or pc.price <= 0:
+                continue
+            by_canonical[pc.canonical][pc.provider][pc.quote] = pc.price
+
+        rates: list[Decimal] = []
+        for canonical, by_prov in by_canonical.items():
+            cg = by_prov.get("coingecko", {})
+            nb = by_prov.get("nobitex", {})
+
+            # Method A: CoinGecko USD + Nobitex RLS
+            usd_cg = cg.get("USD")
+            rls_nb = nb.get("RLS")
+            if (usd_cg is not None and usd_cg > 0
+                    and rls_nb is not None and rls_nb > 0):
+                rates.append(rls_nb / usd_cg)
+
+            # Method B: Nobitex USDT + Nobitex RLS
+            usdt_nb = nb.get("USDT")
+            if (usdt_nb is not None and usdt_nb > 0
+                    and rls_nb is not None and rls_nb > 0):
+                rates.append(rls_nb / usdt_nb)
+
+        if not rates:
+            return None
+
+        rates.sort()
+        n = len(rates)
+        if n % 2 == 1:
+            return rates[n // 2]
+        return (rates[n // 2 - 1] + rates[n // 2]) / 2
+
     def _extract_fx_usd_rls(
         self, coins: list[ProviderCoin]
     ) -> Optional[Decimal]:
