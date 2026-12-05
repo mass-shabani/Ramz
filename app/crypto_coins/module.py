@@ -173,11 +173,20 @@ class CryptoCoinsModule(IModule):
                     "/settings/crypto/coins/partials/settings",
                     "/static/crypto_coins/js/presence.js",
                 )
+                # TASK 79.11.1 — coin detail preview.
+                component_service.register_content_script(
+                    "/crypto/coins/partials/detail",
+                    "/static/crypto_coins/js/coin_detail.js",
+                )
+                component_service.register_content_script(
+                    "/crypto/coins/partials/detail",
+                    "/static/crypto_coins/js/presence.js",
+                )
                 if logger:
                     logger.log(
                         "crypto_coins content scripts registered "
                         "(list, settings, top-coins-widget, presence, "
-                        "settings-account)",
+                        "settings-account, detail)",
                         tag="crypto_coins",
                     )
             except Exception as exc:

@@ -191,20 +191,52 @@
       : '/panel?section=' + section;
   }
 
-  function getSectionFromLocation() {
+  function getEndpointForLocation() {
     try {
       const params = new URLSearchParams(window.location.search);
-      const s = (params.get('section') || 'dashboard').trim().toLowerCase();
-      return (s in SECTION_ENDPOINTS) ? s : 'dashboard';
+      const section = (params.get('section') || 'dashboard')
+        .trim().toLowerCase();
+      if (section === 'coin') {
+        const canonical = (params.get('canonical') || '')
+          .trim().toUpperCase();
+        if (canonical) {
+          return {
+            section:  'coin',
+            endpoint: '/crypto/coins/partials/detail?canonical='
+                      + encodeURIComponent(canonical),
+          };
+        }
+        // Coin without canonical → dashboard fallback.
+        return {
+          section:  'dashboard',
+          endpoint: SECTION_ENDPOINTS['dashboard'],
+        };
+      }
+      if (section in SECTION_ENDPOINTS) {
+        return {
+          section:  section,
+          endpoint: SECTION_ENDPOINTS[section],
+        };
+      }
+      return {
+        section:  'dashboard',
+        endpoint: SECTION_ENDPOINTS['dashboard'],
+      };
     } catch (e) {
-      return 'dashboard';
+      return {
+        section:  'dashboard',
+        endpoint: SECTION_ENDPOINTS['dashboard'],
+      };
     }
   }
 
   function setActiveSection(section) {
+    // TASK 79.11.1 — "coin" is a sub-route of "markets" with no
+    // menu item of its own; highlight the Markets item instead.
+    const effective = (section === 'coin') ? 'markets' : section;
     const items = document.querySelectorAll('ramz-menu-item[data-section]');
     items.forEach(function (item) {
-      if (item.getAttribute('data-section') === section) {
+      if (item.getAttribute('data-section') === effective) {
         item.activate();
       } else {
         item.deactivate();
@@ -232,13 +264,12 @@
 
   // Back/forward: load the section from the URL.
   window.addEventListener('popstate', function () {
-    const section = getSectionFromLocation();
-    const endpoint = SECTION_ENDPOINTS[section];
-    if (!endpoint) return;
-    setActiveSection(section);
+    const info = getEndpointForLocation();
+    if (!info) return;
+    setActiveSection(info.section);
     const cc = document.querySelector('content-container');
     if (cc && typeof cc.load === 'function') {
-      cc.load(endpoint);
+      cc.load(info.endpoint);
     }
   });
 })();

@@ -268,6 +268,9 @@ def register_routes(
             "portfolio":   "/panel/portfolio",
             "alerts":      "/panel/alerts",
             "settings":    "/panel/settings",
+            # TASK 79.11.1 — "coin" is special: it requires a
+            # `canonical` query param, so the full endpoint URL is
+            # resolved per-request below instead of from this map.
         }
         try:
             requested_section = (
@@ -275,12 +278,31 @@ def register_routes(
             ).strip().lower()
         except Exception:
             requested_section = ""
+
+        valid_sections = set(section_endpoints.keys()) | {"coin"}
         active_section = (
             requested_section
-            if requested_section in section_endpoints
+            if requested_section in valid_sections
             else "dashboard"
         )
-        initial_endpoint = section_endpoints[active_section]
+
+        if active_section == "coin":
+            try:
+                canonical = (
+                    request.query_params.get("canonical") or ""
+                ).strip().upper()
+            except Exception:
+                canonical = ""
+            if canonical:
+                initial_endpoint = (
+                    f"/crypto/coins/partials/detail?canonical={canonical}"
+                )
+            else:
+                # Missing canonical → fall back to dashboard.
+                active_section  = "dashboard"
+                initial_endpoint = section_endpoints["dashboard"]
+        else:
+            initial_endpoint = section_endpoints[active_section]
 
         context = {
             "module_name":         "user_panel",

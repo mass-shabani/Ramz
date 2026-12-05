@@ -802,6 +802,106 @@ def _sort_key(coin: CoinData):
 # ------------------------------------------------------------------
 # Route registration
 # ------------------------------------------------------------------
+def _serialize_coin_detail(
+    coin, currency: str, favorites_set
+) -> dict:
+    """
+    TASK 79.11.1 — Serialize one CoinData for the detail preview.
+
+    Returns JSON with pre-formatted display HTML strings so the
+    client-side detail page can render with `innerHTML` and no
+    formatting logic of its own. Reuses the helpers from TASK
+    79.9.3/79.9.6.
+    """
+    canonical = coin.canonical or ""
+    name      = coin.name or canonical
+    initials  = canonical[:2].upper() if canonical else "?"
+
+    favorited = bool(
+        favorites_set
+        and canonical
+        and canonical.upper() in favorites_set
+    )
+    fav_icon  = "★" if favorited else "☆"
+    fav_cls   = (
+        "favorite-btn favorite-btn--active" if favorited
+        else "favorite-btn"
+    )
+    fav_attr  = "1" if favorited else "0"
+    fav_title = (
+        "Remove from favorites" if favorited
+        else "Add to favorites"
+    )
+    fav_color = "#fbbf24" if favorited else "#64748b"
+    favorite_html = (
+        f'<button type="button" class="{fav_cls}" '
+        f'data-canonical="{_html_escape(canonical)}" '
+        f'data-favorited="{fav_attr}" '
+        f'title="{fav_title}" '
+        f'aria-label="{fav_title}" '
+        f'style="background:transparent;border:none;cursor:pointer;'
+        f'font-size:24px;line-height:1;padding:4px 8px;'
+        f'color:{fav_color};transition:color 120ms;">{fav_icon}</button>'
+    )
+
+    if coin.icon_url:
+        icon_html = (
+            f'<img src="{_html_escape(coin.icon_url)}" alt="" '
+            f'loading="lazy" '
+            f'style="width:36px;height:36px;border-radius:50%;'
+            f'object-fit:cover;" />'
+        )
+    else:
+        icon_html = (
+            f'<div class="avatar avatar--indigo" '
+            f'style="width:36px;height:36px;border-radius:50%;'
+            f'display:flex;align-items:center;justify-content:center;'
+            f'font-size:13px;font-weight:600;">{_html_escape(initials)}</div>'
+        )
+
+    reference_by_quote: dict = {}
+    for quote, price in (coin.reference_prices or {}).items():
+        reference_by_quote[quote] = _format_price_with_unit(price, quote)
+
+    spread_by_quote: dict = {}
+    for quote, pct in (coin.price_dispersion_pct or {}).items():
+        spread_by_quote[quote] = _format_pct(pct)
+
+    providers: dict = {}
+    for provider_name, price_list in (coin.provider_prices or {}).items():
+        rows = []
+        for pp in price_list:
+            changes = getattr(pp, "changes", None) or {}
+            pct_24h = changes.get("24h")
+            volume_html = (
+                _format_price(pp.volume_24h, pp.quote)
+                if pp.volume_24h is not None else "—"
+            )
+            rows.append({
+                "quote":       pp.quote,
+                "price_html":  _format_price_with_unit(pp.price, pp.quote),
+                "change_html": _format_change_with_icon(pct_24h),
+                "volume_html": volume_html,
+            })
+        providers[provider_name] = rows
+
+    return {
+        "status":            "success",
+        "canonical":         canonical,
+        "name":              name,
+        "icon_html":         icon_html,
+        "favorite_html":     favorite_html,
+        "reference_by_quote": reference_by_quote,
+        "spread_by_quote":   spread_by_quote,
+        "sources":           list(coin.sources or []),
+        "providers":         providers,
+        "updated_at": (
+            coin.updated_at.isoformat() if coin.updated_at else None
+        ),
+        "currency":          currency,
+    }
+
+
 def register_routes(
     http_api: Any,
     coins_service: Any,
@@ -1690,6 +1790,169 @@ def register_routes(
             },
             status_code=200,
         )
+
+    # ----------------------------------------------------------
+    # POST /crypto/coins/api/detail  (TASK 79.11.1)
+    # ----------------------------------------------------------
+    @http_api.post(
+        "/crypto/coins/api/detail",
+        response_class=http_api.JSONResponse,
+    )
+    async def coins_api_detail(request: http_api.Request):
+        """
+        Return the full CoinData for one coin, pre-formatted for the
+        detail preview page.
+
+        Body (JSON or form): {"canonical": "BTC"}
+        """
+        user_id, err = await _check_coins_view(
+            request, db_service, logger
+        )
+        if err is not None:
+            return _json_error(
+                http_api, err["status_code"],
+                err["body"]["code"], err["body"]["message"],
+            )
+
+        if coins_service is None:
+            return _json_error(
+                http_api, 503, "service_unavailable",
+                "Coins service unavailable.",
+            )
+
+        content_type = (
+            request.headers.get("content-type") or ""
+        ).lower()
+        body: dict = {}
+        try:
+            if "application/json" in content_type:
+                parsed = await request.json()
+                if isinstance(parsed, dict):
+                    body = parsed
+            elif (
+                "multipart/form-data" in content_type
+                or "application/x-www-form-urlencoded" in content_type
+            ):
+                form = await request.form()
+                body = dict(form)
+        except Exception:
+            body = {}
+
+        canonical = (body.get("canonical") or "").strip().upper()
+        if not canonical:
+            return _json_error(
+                http_api, 400, "missing_canonical",
+                "Field 'canonical' is required.",
+            )
+
+        try:
+            if not coins_service.has_data():
+                await coins_service.refresh_now(force=False)
+        except Exception:
+            pass
+
+        coin = await coins_service.get_coin(canonical)
+        if coin is None:
+            return _json_error(
+                http_api, 404, "coin_not_found",
+                f"Coin '{canonical}' not found in the current snapshot.",
+            )
+
+        currency = "USDT"
+        favorites_set: set = set()
+        if preference_repo is not None:
+            try:
+                currency = await preference_repo.get_display_currency(
+                    user_id
+                )
+            except Exception:
+                pass
+            try:
+                favs = await preference_repo.get_favorites(user_id)
+                favorites_set = set(favs or [])
+            except Exception:
+                pass
+
+        return http_api.JSONResponse(
+            content=_serialize_coin_detail(
+                coin, currency, favorites_set
+            ),
+            status_code=200,
+        )
+
+    # ----------------------------------------------------------
+    # POST /crypto/coins/partials/detail  (TASK 79.11.1)
+    # ----------------------------------------------------------
+    @http_api.post(
+        "/crypto/coins/partials/detail",
+        response_class=http_api.HTMLResponse,
+    )
+    async def coins_partial_detail(request: http_api.Request):
+        """
+        Render the coin detail HTML shell.
+
+        The shell has data-canonical on #coinDetailRoot; coin_detail.js
+        reads it and fetches /api/detail to fill in the sections.
+        """
+        _user_id, err = await _check_coins_view(
+            request, db_service, logger
+        )
+        if err is not None:
+            return _json_error(
+                http_api, err["status_code"],
+                err["body"]["code"], err["body"]["message"],
+            )
+
+        try:
+            canonical = (
+                request.query_params.get("canonical") or ""
+            ).strip().upper()
+        except Exception:
+            canonical = ""
+
+        if not canonical:
+            return http_api.HTMLResponse(
+                content=(
+                    "<div class='card'><p>Missing canonical.</p></div>"
+                ),
+                status_code=400,
+            )
+
+        if template_service is None:
+            return http_api.HTMLResponse(
+                content=(
+                    "<div class='card'><p>"
+                    "Template service unavailable."
+                    "</p></div>"
+                ),
+                status_code=500,
+            )
+
+        context = {
+            "module_name":  "crypto_coins",
+            "canonical":    canonical,
+            "current_user": request.session.get("user") or {},
+        }
+
+        try:
+            html = await template_service.render(
+                "partials/coin_detail.html", context
+            )
+        except Exception as exc:
+            if logger:
+                logger.log(
+                    f"coin_detail render failed: {exc}",
+                    level="ERROR", tag="crypto_coins",
+                )
+            return http_api.HTMLResponse(
+                content=(
+                    "<div class='card'><p>"
+                    "Failed to render coin detail."
+                    "</p></div>"
+                ),
+                status_code=500,
+            )
+        return http_api.HTMLResponse(content=html)
 
     # ----------------------------------------------------------
     # POST /crypto/coins/partials/settings

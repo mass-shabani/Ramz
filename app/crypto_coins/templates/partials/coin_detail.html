@@ -1,0 +1,102 @@
+{# ==========================================================================
+   Crypto Coins — Coin detail preview (TASK 79.11.1)
+   Loaded into user_panel's <content-container> when the user
+   navigates to /panel?section=coin&canonical=BTC (via the coin
+   link in coins_list.html) or directly.
+
+   This is a preview: header, reference prices per quote, spread
+   per quote, and one card per provider with price/change/volume.
+   Charts arrive in a later phase; links back to Markets provide
+   navigation.
+   ========================================================================== #}
+
+<div style="display: flex; flex-direction: column; gap: 20px;">
+
+  <div>
+    <a href="/panel?section=markets"
+       class="btn-ghost"
+       style="display: inline-flex; align-items: center;
+              gap: 6px; height: 34px; padding: 0 14px;
+              border-radius: 10px; font-size: 12px;
+              text-decoration: none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" style="width:14px;height:14px;">
+        <path d="M19 12H5"/>
+        <path d="m11 18-6-6 6-6"/>
+      </svg>
+      Back to Markets
+    </a>
+  </div>
+
+  <ramz-card
+    title="{{ canonical }}"
+    subtitle="Coin detail">
+
+    <div slot="icon" id="detailIcon" class="card-icon icon-soft--amber">
+      <span style="font-size:11px;font-weight:600;">
+        {{ canonical[:2] }}
+      </span>
+    </div>
+
+    <div slot="header-actions" id="detailFavoriteWrap"></div>
+
+    <div id="coinDetailRoot" data-canonical="{{ canonical }}">
+
+      <div id="coinDetailLoading"
+           style="color: var(--muted); font-size: 13px;">
+        Loading coin details…
+      </div>
+
+      <div id="coinDetailError"
+           style="display:none; color:#fb7185; font-size:13px;
+                  padding:12px; border-radius:8px;
+                  background: rgba(244,63,94,0.08);"></div>
+
+      <div id="coinDetailContent" style="display:none;">
+
+        <div style="margin-bottom: 20px;">
+          <div style="font-size:11px;font-weight:700;
+                      letter-spacing:0.6px;text-transform:uppercase;
+                      color:var(--muted);margin-bottom:10px;">
+            Reference Prices
+          </div>
+          <div id="detailReferenceGrid"
+               style="display:grid;
+                      grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+                      gap:10px;">
+          </div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <div style="font-size:11px;font-weight:700;
+                      letter-spacing:0.6px;text-transform:uppercase;
+                      color:var(--muted);margin-bottom:10px;">
+            Spread
+          </div>
+          <div id="detailSpread"
+               style="display:flex;flex-wrap:wrap;gap:12px;">
+          </div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <div style="font-size:11px;font-weight:700;
+                      letter-spacing:0.6px;text-transform:uppercase;
+                      color:var(--muted);margin-bottom:10px;">
+            Providers
+          </div>
+          <div id="detailProviders"
+               style="display:flex;flex-direction:column;gap:14px;">
+          </div>
+        </div>
+
+        <div id="detailUpdatedAt"
+             style="font-size:11px;color:var(--muted);
+                    margin-top:14px;padding-top:12px;
+                    border-top:1px solid var(--border-soft);"></div>
+      </div>
+    </div>
+
+  </ramz-card>
+
+</div>
