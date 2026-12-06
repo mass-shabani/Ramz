@@ -1311,8 +1311,9 @@ def register_routes(
             )
 
         context = {
-            "module_name":  "crypto_coins",
-            "current_user": request.session.get("user") or {},
+            "module_name":   "crypto_coins",
+            "current_user":  request.session.get("user") or {},
+            "active_market": "crypto",
         }
 
         try:
@@ -2053,6 +2054,67 @@ def register_routes(
                 content=(
                     "<div class='card'><p>"
                     "Failed to render coin detail."
+                    "</p></div>"
+                ),
+                status_code=500,
+            )
+        return http_api.HTMLResponse(content=html)
+
+    # ----------------------------------------------------------
+    # POST /crypto/coins/partials/fiat  (TASK 79.12b)
+    # ----------------------------------------------------------
+    @http_api.post(
+        "/crypto/coins/partials/fiat",
+        response_class=http_api.HTMLResponse,
+    )
+    async def coins_partial_fiat(request: http_api.Request):
+        """
+        Render the Fiat Currency placeholder partial.
+
+        The partial shares the market-tab bar with coins_list.html so
+        switching Cryptocurrency ↔ Fiat Currency works from either
+        page. Content is a placeholder for now; the actual fiat
+        rate table will land in a later phase.
+        """
+        _user_id, err = await _check_coins_view(
+            request, db_service, logger
+        )
+        if err is not None:
+            return _json_error(
+                http_api, err["status_code"],
+                err["body"]["code"], err["body"]["message"],
+            )
+
+        if template_service is None:
+            return http_api.HTMLResponse(
+                content=(
+                    "<div class='card'><p>"
+                    "Template service unavailable."
+                    "</p></div>"
+                ),
+                status_code=500,
+            )
+
+        context = {
+            "module_name":   "crypto_coins",
+            "current_user":  request.session.get("user") or {},
+            "active_market": "fiat",
+        }
+
+        try:
+            html = await template_service.render(
+                "partials/fiat_list.html", context
+            )
+        except Exception as exc:
+            if logger:
+                logger.log(
+                    f"fiat_list render failed: {exc}",
+                    level="ERROR", tag="crypto_coins",
+                )
+            return http_api.HTMLResponse(
+                content=(
+                    "<div class='card'><p>"
+                    "Failed to render fiat list."
                     "</p></div>"
                 ),
                 status_code=500,

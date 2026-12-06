@@ -286,6 +286,12 @@ def register_routes(
             else "dashboard"
         )
 
+        # TASK 79.12b — market variant for the markets section.
+        # `/panel?section=markets&market=fiat` loads the fiat
+        # placeholder; any other market value (or none) falls back
+        # to cryptocurrency.
+        active_market = "crypto"
+
         if active_section == "coin":
             try:
                 canonical = (
@@ -301,6 +307,19 @@ def register_routes(
                 # Missing canonical → fall back to dashboard.
                 active_section  = "dashboard"
                 initial_endpoint = section_endpoints["dashboard"]
+        elif active_section == "markets":
+            try:
+                _m = (
+                    request.query_params.get("market") or "crypto"
+                ).strip().lower()
+            except Exception:
+                _m = "crypto"
+            if _m == "fiat":
+                active_market    = "fiat"
+                initial_endpoint = "/crypto/coins/partials/fiat"
+            else:
+                active_market    = "crypto"
+                initial_endpoint = "/crypto/coins/partials/list"
         else:
             initial_endpoint = section_endpoints[active_section]
 
@@ -311,6 +330,7 @@ def register_routes(
             "user_initials":       _initials(_display_name(current_user)),
             "initial_endpoint":    initial_endpoint,
             "active_section":      active_section,
+            "active_market":       active_market,
             "section_endpoints":   section_endpoints,
             "content_scripts_map": content_scripts_map,
         }

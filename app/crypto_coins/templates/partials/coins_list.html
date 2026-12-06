@@ -7,42 +7,42 @@
 
 <div style="display: flex; flex-direction: column; gap: 20px;">
 
-  {# TASK 79.9.4 — Tab bar (Favorites / All Coins).
-     - The HTML structure is added here only; visual styling
-       arrives in TASK 79.9.5, and click handlers + active-state
-       toggling arrive in TASK 79.9.6 (which also persists the
-       choice in `crypto_user_preference` under `coins.tab`).
-     - Server-side default: if `favorites` is non-empty → active
-       tab is "favorites", else "all". TASK 79.9.6 reads the
-       response's `tab` field and reflects it here. #}
-  <div id="coinsTabBar"
+  {# TASK 79.12b — Market tabs (Cryptocurrency / Fiat Currency).
+     These replace the previous Favorites / All Coins buttons at
+     the top level. The Favorites/All Coins sub-tabs have moved
+     inside the card (see below), still using the shared
+     `.coins-tab-bar` style; they receive the menu-header
+     restyle in TASK 79.12c. #}
+  <div id="coinsMarketBar"
        class="coins-tab-bar"
-       data-active-tab=""
+       data-active-market="{{ active_market|default('crypto') }}"
        role="tablist">
     <button type="button"
             class="coins-tab"
-            data-tab="favorites"
+            data-market="crypto"
             role="tab">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round"
            stroke-linejoin="round"
            style="width:14px;height:14px;">
-        <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        <path d="M12 2v20"/>
+        <path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>
       </svg>
-      <span>Favorites</span>
+      <span>Cryptocurrency</span>
     </button>
     <button type="button"
             class="coins-tab"
-            data-tab="all"
+            data-market="fiat"
             role="tab">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round"
            stroke-linejoin="round"
            style="width:14px;height:14px;">
-        <circle cx="12" cy="12" r="9"/>
-        <path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>
+        <rect x="2" y="6" width="20" height="12" rx="2"/>
+        <circle cx="12" cy="12" r="2.5"/>
+        <path d="M6 12h.01M18 12h.01"/>
       </svg>
-      <span>All Coins</span>
+      <span>Fiat Currency</span>
     </button>
   </div>
 
@@ -74,6 +74,43 @@
       </svg>
       Refresh
     </button>
+
+    {# TASK 79.12b — Favorites / All Coins sub-tabs, moved inside
+       the card, above the table. The menu-header restyle lands in
+       TASK 79.12c; for now they reuse the existing `.coins-tab-bar`
+       look. The JS handler in coins_list.js already operates on
+       this ID and the `data-tab` attributes. #}
+    <div id="coinsTabBar"
+         class="coins-tab-bar"
+         data-active-tab=""
+         role="tablist"
+         style="margin-bottom: 14px;">
+      <button type="button"
+              class="coins-tab"
+              data-tab="favorites"
+              role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round"
+             style="width:14px;height:14px;">
+          <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        <span>Favorites</span>
+      </button>
+      <button type="button"
+              class="coins-tab"
+              data-tab="all"
+              role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round"
+             style="width:14px;height:14px;">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>
+        </svg>
+        <span>All Coins</span>
+      </button>
+    </div>
 
     {# endpoint removed in TASK 79.9.7 — coins_list.js fetches
        manually so it can send {tab, sort} in the POST body and

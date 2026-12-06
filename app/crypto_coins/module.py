@@ -182,11 +182,22 @@ class CryptoCoinsModule(IModule):
                     "/crypto/coins/partials/detail",
                     "/static/crypto_coins/js/presence.js",
                 )
+                # TASK 79.12b — market tabs (Cryptocurrency / Fiat).
+                # The same handler runs on both partials so the
+                # toggle works symmetrically in both directions.
+                component_service.register_content_script(
+                    "/crypto/coins/partials/list",
+                    "/static/crypto_coins/js/market_tabs.js",
+                )
+                component_service.register_content_script(
+                    "/crypto/coins/partials/fiat",
+                    "/static/crypto_coins/js/market_tabs.js",
+                )
                 if logger:
                     logger.log(
                         "crypto_coins content scripts registered "
                         "(list, settings, top-coins-widget, presence, "
-                        "settings-account, detail)",
+                        "settings-account, detail, market-tabs)",
                         tag="crypto_coins",
                     )
             except Exception as exc:

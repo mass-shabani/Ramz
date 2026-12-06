@@ -212,6 +212,21 @@
           endpoint: SECTION_ENDPOINTS['dashboard'],
         };
       }
+      if (section === 'markets') {
+        // TASK 79.12b — market variant.
+        const market = (params.get('market') || 'crypto')
+          .trim().toLowerCase();
+        if (market === 'fiat') {
+          return {
+            section:  'markets',
+            endpoint: '/crypto/coins/partials/fiat',
+          };
+        }
+        return {
+          section:  'markets',
+          endpoint: SECTION_ENDPOINTS['markets'],
+        };
+      }
       if (section in SECTION_ENDPOINTS) {
         return {
           section:  section,
