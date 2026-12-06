@@ -100,7 +100,7 @@
         }
       }
 
-      // --- Spread ---
+      // --- Spread by Quote (legacy per-quote mean) ---
       if (spreadEl) {
         const quotes = Object.keys(data.spread_by_quote || {});
         if (quotes.length === 0) {
@@ -120,6 +120,73 @@
               '</div>'
             );
           }).join('');
+        }
+      }
+
+      // --- Pair Spreads (TASK 79.6-FIX-5) ---
+      const aggregateEl = document.getElementById(
+        'detailSpreadAggregate'
+      );
+      const pairsEl = document.getElementById('detailSpreadPairs');
+
+      if (aggregateEl) {
+        if (data.spread_aggregate_pct !== null
+                && data.spread_aggregate_pct !== undefined) {
+          aggregateEl.innerHTML =
+            'Avg: ' + (data.spread_aggregate_html || '—');
+          aggregateEl.style.display = 'inline-block';
+        } else {
+          aggregateEl.style.display = 'none';
+        }
+      }
+
+      if (pairsEl) {
+        const pairs = data.spread_pairs || [];
+        if (pairs.length === 0) {
+          pairsEl.innerHTML =
+            '<div style="padding:14px;color:var(--muted);' +
+            'font-size:12px;text-align:center;">' +
+            'No pair spreads available (single provider, or ' +
+            'quotes could not be converted).' +
+            '</div>';
+        } else {
+          const headerHtml =
+            '<div style="display:grid;' +
+            'grid-template-columns:1fr 1fr 90px;' +
+            'padding:8px 14px;' +
+            'background:rgba(99,102,241,0.06);' +
+            'border-bottom:1px solid var(--border-soft);' +
+            'font-size:10px;text-transform:uppercase;' +
+            'letter-spacing:0.5px;color:var(--muted);' +
+            'font-weight:700;">' +
+            '<div>Provider A</div>' +
+            '<div>Provider B</div>' +
+            '<div style="text-align:right;">Spread</div>' +
+            '</div>';
+
+          const rowsHtml = pairs.map(function (p) {
+            const a = (p.provider_a || '')
+              + ' (' + (p.quote_a || '') + ')';
+            const b = (p.provider_b || '')
+              + ' (' + (p.quote_b || '') + ')';
+            return (
+              '<div style="display:grid;' +
+              'grid-template-columns:1fr 1fr 90px;' +
+              'padding:10px 14px;' +
+              'font-size:12.5px;' +
+              'border-bottom:1px solid var(--border-soft);">' +
+              '<div style="text-transform:capitalize;">'
+                + a + '</div>' +
+              '<div style="text-transform:capitalize;">'
+                + b + '</div>' +
+              '<div style="text-align:right;font-weight:600;' +
+              'font-variant-numeric:tabular-nums;">' +
+              (p.spread_html || '—') + '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          pairsEl.innerHTML = headerHtml + rowsHtml;
         }
       }
 

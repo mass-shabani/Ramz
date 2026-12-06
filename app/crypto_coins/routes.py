@@ -676,13 +676,52 @@ def _serialize_coin_row(
             if reference_price is not None:
                 break
 
-    # Dispersion on the preferred quote
-    spread = coin.price_dispersion_pct.get(currency)
-    if spread is None:
-        for alt in ("USDT", "USD", "RLS"):
-            if alt in coin.price_dispersion_pct:
-                spread = coin.price_dispersion_pct[alt]
-                break
+    # TASK 79.6-FIX-5 — Spread column now uses the pair-aggregate
+    # (`spread_aggregate_pct`), which is the mean across all
+    # (provider, quote) pairs and is independent of the user's
+    # display currency. A tooltip lists each pair's exact value.
+    # Falls back to per-quote dispersion (`price_dispersion_pct`)
+    # when `spread_aggregate_pct` is None (single provider, or
+    # unconvertable quotes) so the column stays informative.
+    spread_aggregate = getattr(coin, "spread_aggregate_pct", None)
+    spread_pairs = getattr(coin, "spread_pairs", None) or []
+
+    if spread_aggregate is not None:
+        spread_html = _format_pct(spread_aggregate)
+        if spread_pairs:
+            tooltip_lines = []
+            for p in spread_pairs:
+                a = (
+                    f"{p.get('provider_a', '')} "
+                    f"{p.get('quote_a', '')}"
+                )
+                b = (
+                    f"{p.get('provider_b', '')} "
+                    f"{p.get('quote_b', '')}"
+                )
+                pct = p.get("spread_pct", 0)
+                tooltip_lines.append(f"{a} \u2194 {b}: {pct:.4f}%")
+            tooltip_text = _html_escape(
+                f"{canonical} price differences:\n"
+                + "\n".join(f"\u2022 {line}" for line in tooltip_lines)
+            )
+            spread_html = (
+                f'<span title="{tooltip_text}" '
+                f'style="cursor:help;">'
+                f'{spread_html}'
+                f'<span style="font-size:9.5px;color:var(--muted);'
+                f'margin-left:4px;">({len(spread_pairs)})</span>'
+                f'</span>'
+            )
+    else:
+        # Fallback: legacy per-quote dispersion.
+        spread = coin.price_dispersion_pct.get(currency)
+        if spread is None:
+            for alt in ("USDT", "USD", "RLS"):
+                if alt in coin.price_dispersion_pct:
+                    spread = coin.price_dispersion_pct[alt]
+                    break
+        spread_html = _format_pct(spread)
 
     # Nobitex price (USDT preferred, else RLS)
     nobitex_price, nobitex_quote = _pick_provider_quote_price(
@@ -725,7 +764,7 @@ def _serialize_coin_row(
         "_coingecko":  _format_provider_cell(
             coingecko_price, coingecko_change, coingecko_quote or "USD"
         ),
-        "_spread":     _format_pct(spread),
+        "_spread":     spread_html,
         "_sources":    sources_badge,
         "_reference":  _format_price_with_unit(reference_price, currency),
     }
@@ -885,6 +924,23 @@ def _serialize_coin_detail(
             })
         providers[provider_name] = rows
 
+    # TASK 79.6-FIX-5 — expose pair-wise spreads and the aggregate
+    # for the detail page's "Pair Spreads" section.
+    spread_aggregate = getattr(coin, "spread_aggregate_pct", None)
+    spread_pairs_raw = getattr(coin, "spread_pairs", None) or []
+
+    spread_pairs_out = []
+    for p in spread_pairs_raw:
+        pct = p.get("spread_pct")
+        spread_pairs_out.append({
+            "provider_a":  p.get("provider_a"),
+            "quote_a":     p.get("quote_a"),
+            "provider_b":  p.get("provider_b"),
+            "quote_b":     p.get("quote_b"),
+            "spread_pct":  pct,
+            "spread_html": _format_pct(pct),
+        })
+
     return {
         "status":            "success",
         "canonical":         canonical,
@@ -893,6 +949,17 @@ def _serialize_coin_detail(
         "favorite_html":     favorite_html,
         "reference_by_quote": reference_by_quote,
         "spread_by_quote":   spread_by_quote,
+        "spread_aggregate_pct": (
+            float(spread_aggregate)
+            if spread_aggregate is not None
+            else None
+        ),
+        "spread_aggregate_html": (
+            _format_pct(spread_aggregate)
+            if spread_aggregate is not None
+            else None
+        ),
+        "spread_pairs":      spread_pairs_out,
         "sources":           list(coin.sources or []),
         "providers":         providers,
         "updated_at": (

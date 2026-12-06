@@ -72,10 +72,32 @@
           <div style="font-size:11px;font-weight:700;
                       letter-spacing:0.6px;text-transform:uppercase;
                       color:var(--muted);margin-bottom:10px;">
-            Spread
+            Spread by Quote
           </div>
           <div id="detailSpread"
                style="display:flex;flex-wrap:wrap;gap:12px;">
+          </div>
+        </div>
+
+        {# TASK 79.6-FIX-5 — pair-wise spread table. #}
+        <div style="margin-bottom: 20px;">
+          <div style="font-size:11px;font-weight:700;
+                      letter-spacing:0.6px;text-transform:uppercase;
+                      color:var(--muted);margin-bottom:10px;
+                      display:flex;align-items:center;gap:10px;">
+            <span>Pair Spreads</span>
+            <span id="detailSpreadAggregate"
+                  style="font-size:11px;font-weight:600;
+                         padding:3px 10px;border-radius:8px;
+                         background:var(--panel-2);
+                         color:var(--text-dim);
+                         text-transform:none;letter-spacing:0;
+                         display:none;"></span>
+          </div>
+          <div id="detailSpreadPairs"
+               style="background:var(--panel-2);
+                      border:1px solid var(--border-soft);
+                      border-radius:10px;overflow:hidden;">
           </div>
         </div>
 
