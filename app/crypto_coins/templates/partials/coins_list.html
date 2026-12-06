@@ -47,6 +47,7 @@
   </div>
 
   <ramz-card
+    id="coinsListCard"
     title="Crypto Coins"
     subtitle="Live prices from Nobitex and CoinGecko, with spread and reference">
 
@@ -81,10 +82,9 @@
        look. The JS handler in coins_list.js already operates on
        this ID and the `data-tab` attributes. #}
     <div id="coinsTabBar"
-         class="coins-tab-bar"
+         class="coins-tab-bar coins-tab-bar--menu"
          data-active-tab=""
-         role="tablist"
-         style="margin-bottom: 14px;">
+         role="tablist">
       <button type="button"
               class="coins-tab"
               data-tab="favorites"

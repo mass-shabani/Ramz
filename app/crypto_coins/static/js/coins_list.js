@@ -243,6 +243,26 @@
     });
   }
 
+  /* ---------------- Card subtitle (TASK 79.12c) ---------------- */
+  function updateCardSubtitle(tab, total) {
+    const card = document.getElementById('coinsListCard');
+    if (!card) return;
+    const n = (typeof total === 'number' && total >= 0) ? total : 0;
+    let subtitle;
+    if (tab === 'favorites') {
+      subtitle = (n === 1)
+        ? '1 coin you starred'
+        : (n + ' coins you starred');
+    } else {
+      subtitle = (n === 1)
+        ? '1 coin from all providers'
+        : (n + ' coins from all providers');
+    }
+    try {
+      card.subtitle = subtitle;
+    } catch (_) { /* ignore */ }
+  }
+
   /* ---------------- Fetch + render ---------------- */
   async function fetchAndRender() {
     const table = getTable();
@@ -288,6 +308,7 @@
       }
 
       applyTab(state.tab);
+      updateCardSubtitle(state.tab, res.data.total || 0);
       renderAverages(res.data.averages || {});
     } catch (err) {
       console.error('[coins_list] list fetch error', err);
