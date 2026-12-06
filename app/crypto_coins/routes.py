@@ -407,6 +407,33 @@ def _format_price_with_unit(value, quote: str) -> str:
     return f"{numeric} {symbol}"
 
 
+def _format_volume_with_unit(value, unit: str) -> str:
+    """
+    TASK 79.12a — Format a 24h volume with its native unit.
+
+    Volume units come in two flavors:
+        • Fiat / stablecoin (USD, USDT, RLS, …) — rendered via
+          `_format_price_with_unit` (prefix or small suffix).
+        • Base asset (BTC, ETH, SOL, …) — rendered as a small
+          uppercase suffix after the number.
+
+    Unknown units fall back to the base-asset style (small suffix)
+    so at least the unit label is visible.
+    """
+    if value is None:
+        return "—"
+    numeric = _format_price(value, unit)
+    if numeric == "—":
+        return "—"
+    unit_upper = (unit or "").upper()
+    if unit_upper in _QUOTE_UNITS:
+        return _format_price_with_unit(value, unit)
+    return (
+        f'{numeric} <span style="font-size:10px;'
+        f'opacity:0.75;">{_html_escape(unit_upper or "?")}</span>'
+    )
+
+
 def _format_provider_cell(price, change, quote: str) -> str:
     """
     TASK 79.9.3 — Combine price and change % in one cell.
@@ -912,10 +939,21 @@ def _serialize_coin_detail(
         for pp in price_list:
             changes = getattr(pp, "changes", None) or {}
             pct_24h = changes.get("24h")
-            volume_html = (
-                _format_price(pp.volume_24h, pp.quote)
-                if pp.volume_24h is not None else "—"
-            )
+            # TASK 79.12a — volume in its native unit:
+            #   • Nobitex reports volume in the base asset (BTC, ETH, …)
+            #   • CoinGecko reports volume in USD
+            # Previously all volumes inherited the quote currency's
+            # unit (e.g. ₮ for BTC/USDT), which was wrong.
+            if pp.volume_24h is not None:
+                if provider_name == "nobitex":
+                    vol_unit = canonical
+                else:
+                    vol_unit = pp.quote or "USD"
+                volume_html = _format_volume_with_unit(
+                    pp.volume_24h, vol_unit
+                )
+            else:
+                volume_html = "—"
             rows.append({
                 "quote":       pp.quote,
                 "price_html":  _format_price_with_unit(pp.price, pp.quote),
