@@ -48,6 +48,29 @@
           </svg>
         </ramz-menu-item>
 
+        {# TASK 79.12d1 — Coin Detail menu-item (sidebar).
+           - No `endpoint` attribute → menu-item.js _onClick returns
+             early (no preventDefault, no activation). The anchor
+             `href="#"` is a no-op.
+           - `data-picker="coins"` is the hook that TASK 79.12d2
+             uses (capture-phase click listener on the document) to
+             open the coin picker dropdown and call preventDefault.
+           - `data-section="coin"` marks it active when the current
+             URL is `?section=coin&canonical=X` (set server-side by
+             panel_view via the Jinja `active_section` variable). #}
+        <ramz-menu-item
+          label="Coin Detail"
+          href="#"
+          data-section="coin"
+          data-picker="coins"
+          {% if active_section == 'coin' %}active{% endif %}>
+          <svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v10M9 9h5a2 2 0 1 1 0 4H9M9 13h5a2 2 0 1 1 0 4H9"/>
+          </svg>
+        </ramz-menu-item>
+
         <ramz-menu-item
           label="Analytics"
           href="/panel?section=analytics"

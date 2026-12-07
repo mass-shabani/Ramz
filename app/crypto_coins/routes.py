@@ -1007,6 +1007,30 @@ def _serialize_coin_detail(
     }
 
 
+def _serialize_picker_coin(coin) -> dict:
+    """
+    TASK 79.12d1 — Compact serialization for the coin picker dropdown.
+
+    The picker is a searchable list of every coin the user can open.
+    It only needs display metadata (canonical, name, icon, initials)
+    — no prices, no changes, no source counts. Returning the same
+    full row shape as /api/list would waste ~30KB per open.
+
+    Payload per coin is ~100 bytes; with ~300 coins this is ~30KB,
+    which is fine to return in one shot. The client filters locally
+    by name / canonical in 79.12d2.
+    """
+    canonical = coin.canonical or ""
+    name      = coin.name or canonical
+    initials  = canonical[:2].upper() if canonical else "?"
+    return {
+        "canonical": canonical,
+        "name":      name,
+        "icon_url":  coin.icon_url or "",
+        "initials":  initials,
+    }
+
+
 def register_routes(
     http_api: Any,
     coins_service: Any,
@@ -2059,6 +2083,86 @@ def register_routes(
                 status_code=500,
             )
         return http_api.HTMLResponse(content=html)
+
+    # ----------------------------------------------------------
+    # POST /crypto/coins/api/picker  (TASK 79.12d1)
+    # ----------------------------------------------------------
+    @http_api.post(
+        "/crypto/coins/api/picker",
+        response_class=http_api.JSONResponse,
+    )
+    async def coins_api_picker(request: http_api.Request):
+        """
+        Return the compact coin list for the sidebar picker dropdown.
+
+        Response:
+            {
+                "status": "success",
+                "total":  287,
+                "coins": [
+                    {"canonical": "AAVE", "name": "Aave",
+                     "icon_url": "...", "initials": "AA"},
+                    ...
+                ]
+            }
+
+        Sorted by canonical (ascending). The client filters locally
+        by name/canonical in TASK 79.12d2; no pagination needed
+        because the payload is ~30KB for ~300 coins.
+
+        Auth: `crypto.coins.view` (same as the list endpoint).
+        """
+        _user_id, err = await _check_coins_view(
+            request, db_service, logger
+        )
+        if err is not None:
+            return _json_error(
+                http_api, err["status_code"],
+                err["body"]["code"], err["body"]["message"],
+            )
+
+        if coins_service is None:
+            return _json_error(
+                http_api, 503, "service_unavailable",
+                "Coins service unavailable.",
+            )
+
+        try:
+            if not coins_service.has_data():
+                await coins_service.refresh_now(force=False)
+        except Exception:
+            pass
+
+        try:
+            coins = await coins_service.get_coins()
+        except Exception as exc:
+            if logger:
+                logger.log(
+                    f"picker get_coins failed: {exc}",
+                    level="ERROR", tag="crypto_coins",
+                )
+            return _json_error(
+                http_api, 500, "internal_error",
+                "Failed to load coins.",
+            )
+
+        try:
+            coins_sorted = sorted(
+                coins, key=lambda c: (c.canonical or "").upper()
+            )
+        except Exception:
+            coins_sorted = coins
+
+        payload = [_serialize_picker_coin(c) for c in coins_sorted]
+
+        return http_api.JSONResponse(
+            content={
+                "status": "success",
+                "total":  len(payload),
+                "coins":  payload,
+            },
+            status_code=200,
+        )
 
     # ----------------------------------------------------------
     # POST /crypto/coins/partials/fiat  (TASK 79.12b)
