@@ -120,14 +120,47 @@
   }
 
   /* ---------------- Dropdown build ---------------- */
+  /**
+   * TASK 79.12g — position the dropdown relative to its trigger.
+   *
+   * Two placements are supported via `data-picker-placement`:
+   *   • "right" (default, sidebar item) — to the right of trigger.
+   *   • "below" — below the trigger, left-aligned (card icon).
+   *
+   * Both paths clamp horizontally to the viewport so the dropdown
+   * never gets clipped off-screen. When the "right" placement has
+   * no room, it flips to the left side of the trigger.
+   */
   function _positionDropdown(triggerEl) {
     if (!triggerEl || !state.dropdownEl) return;
     const rect = triggerEl.getBoundingClientRect();
-    const dd   = state.dropdownEl;
-    // Place to the right of the sidebar item, top-aligned.
-    // Use fixed positioning so the sidebar's scroll does not clip.
-    dd.style.top  = Math.max(8, rect.top) + 'px';
-    dd.style.left = (rect.right + 8) + 'px';
+    const dd = state.dropdownEl;
+    const ddWidth = 320;   // matches .coin-picker-dropdown width in CSS
+    const margin = 8;
+
+    const placement =
+      triggerEl.getAttribute('data-picker-placement') || 'right';
+
+    if (placement === 'below') {
+      let top  = rect.bottom + margin;
+      let left = rect.left;
+      if (left + ddWidth > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - ddWidth - margin);
+      }
+      dd.style.top  = top + 'px';
+      dd.style.left = left + 'px';
+      return;
+    }
+
+    // Default: 'right' (sidebar item)
+    let top  = Math.max(margin, rect.top);
+    let left = rect.right + margin;
+    if (left + ddWidth > window.innerWidth - margin) {
+      // No room on the right — flip to the left of the trigger.
+      left = Math.max(margin, rect.left - ddWidth - margin);
+    }
+    dd.style.top  = top + 'px';
+    dd.style.left = left + 'px';
   }
 
   function _ensureDropdown() {
