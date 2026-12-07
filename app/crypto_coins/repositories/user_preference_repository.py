@@ -71,6 +71,9 @@ MAX_ROWS_PER_PAGE        = 500
 KEY_TAB                  = "tab"
 KEY_SORT_STATE           = "sort_state"
 
+# TASK 79.12h1 — last coin opened by the user (for default resolve)
+KEY_LAST_OPENED          = "last_opened"
+
 DEFAULT_TAB              = "all"
 VALID_TABS               = frozenset({"favorites", "all"})
 
@@ -500,6 +503,38 @@ class UserPreferenceRepository:
         except Exception:
             return False
         return await self.set(user_id, KEY_SORT_STATE, raw)
+
+    # ==========================================================
+    # Last-opened helpers (TASK 79.12h1)
+    # ==========================================================
+    async def get_last_opened(self, user_id: int):
+        """
+        Return the canonical of the coin the user opened most
+        recently, or None if unset.
+
+        Value is sanitized to uppercase + stripped. Never raises.
+        """
+        raw = await self.get(user_id, KEY_LAST_OPENED)
+        if not raw:
+            return None
+        v = str(raw).strip().upper()
+        return v if v else None
+
+    async def set_last_opened(
+        self, user_id: int, canonical: str
+    ) -> bool:
+        """
+        Persist the canonical of the coin the user just opened.
+
+        Empty/whitespace canonicals are rejected (returns False).
+        Stored value is uppercase + stripped.
+        """
+        if not canonical:
+            return False
+        v = str(canonical).strip().upper()
+        if not v:
+            return False
+        return await self.set(user_id, KEY_LAST_OPENED, v)
 
 
 __all__ = [

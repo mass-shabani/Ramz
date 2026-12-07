@@ -1988,6 +1988,16 @@ def register_routes(
                 f"Coin '{canonical}' not found in the current snapshot.",
             )
 
+        # TASK 79.12h1 — remember this coin as the last one opened
+        # so /api/last-opened can return it for default resolution.
+        if preference_repo is not None:
+            try:
+                await preference_repo.set_last_opened(
+                    user_id, canonical
+                )
+            except Exception:
+                pass
+
         currency = "USDT"
         favorites_set: set = set()
         if preference_repo is not None:
@@ -2040,13 +2050,11 @@ def register_routes(
         except Exception:
             canonical = ""
 
-        if not canonical:
-            return http_api.HTMLResponse(
-                content=(
-                    "<div class='card'><p>Missing canonical.</p></div>"
-                ),
-                status_code=400,
-            )
+        # TASK 79.12h1 — an empty canonical is now allowed. The
+        # shell renders with data-canonical="" and coin_detail.js
+        # (TASK 79.12h2) resolves it client-side: last-opened →
+        # first coin from the picker → error. Previously the
+        # endpoint required a canonical and returned 400.
 
         if template_service is None:
             return http_api.HTMLResponse(
@@ -2160,6 +2168,54 @@ def register_routes(
                 "status": "success",
                 "total":  len(payload),
                 "coins":  payload,
+            },
+            status_code=200,
+        )
+
+    # ----------------------------------------------------------
+    # POST /crypto/coins/api/last-opened  (TASK 79.12h1)
+    # ----------------------------------------------------------
+    @http_api.post(
+        "/crypto/coins/api/last-opened",
+        response_class=http_api.JSONResponse,
+    )
+    async def coins_api_last_opened(request: http_api.Request):
+        """
+        Return the canonical of the coin the user opened most
+        recently, or null.
+
+        Response:
+            {"status": "success", "canonical": "BTC" | null}
+
+        Persisted by `coins_api_detail` on every successful load.
+        Consumed by `coin_detail.js` (TASK 79.12h2) to resolve the
+        default coin when the shell is opened without a canonical
+        (e.g. clicking "Coin Detail" in the sidebar).
+
+        Auth: `crypto.coins.view` (same as the list endpoint).
+        """
+        user_id, err = await _check_coins_view(
+            request, db_service, logger
+        )
+        if err is not None:
+            return _json_error(
+                http_api, err["status_code"],
+                err["body"]["code"], err["body"]["message"],
+            )
+
+        canonical = None
+        if preference_repo is not None:
+            try:
+                canonical = await preference_repo.get_last_opened(
+                    user_id
+                )
+            except Exception:
+                canonical = None
+
+        return http_api.JSONResponse(
+            content={
+                "status":    "success",
+                "canonical": canonical,
             },
             status_code=200,
         )
