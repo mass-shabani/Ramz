@@ -233,15 +233,6 @@ class CryptoCoinsModule(IModule):
             component_service, "register_extension"
         ):
             try:
-                coins_icon = (
-                    '<svg viewBox="0 0 24 24" fill="none" '
-                    'stroke="currentColor" stroke-width="1.9" '
-                    'stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M12 2v20"/>'
-                    '<path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 '
-                    '2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>'
-                    '</svg>'
-                )
                 settings_icon = (
                     '<svg viewBox="0 0 24 24" fill="none" '
                     'stroke="currentColor" stroke-width="1.9" '
@@ -287,7 +278,8 @@ class CryptoCoinsModule(IModule):
                 if logger:
                     logger.log(
                         "crypto_coins UI extensions registered "
-                        "(2 sidebar items, 1 dashboard widget)",
+                        "(1 account-settings section, "
+                        "1 dashboard widget)",
                         tag="crypto_coins",
                     )
             except Exception as exc:

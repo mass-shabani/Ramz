@@ -150,156 +150,18 @@ class Aggregator:
     # ----------------------------------------------------------
     # Per-canonical build
     # ----------------------------------------------------------
-    def _convert_price_to_quote(
-        self,
-        price: Decimal,
-        from_quote: str,
-        to_quote: str,
-        fx_usd_rls: Optional[Decimal],
-    ) -> Optional[Decimal]:
-        """
-        TASK 79.9.2 — Convert a price from `from_quote` to `to_quote`.
-
-        Uses FX rates only (not reference prices): using reference
-        prices as anchors would normalize every non-native provider
-        to the reference, collapsing the dispersion to zero. FX rates
-        are objective exchange rates between currencies and preserve
-        the actual differences between provider quotes.
-
-        Current FX model (MVP, extensible):
-            • USDT is treated as 1:1 pegged to USD (norm("USDT") == "USD").
-            • USD ↔ RLS uses `fx_usd_rls` (the only rate available today).
-            • Any other pair returns None (cannot convert yet).
-
-        Future expansion (deferred, not in TASK 79.9.2):
-            Replace this single-rate signature with a generic
-            `fx_rates: dict[tuple[str, str], Decimal]` map populated by
-            the FX provider, so additional fiats (EUR, AED, TRY, ...)
-            work without touching this function.
-
-        Returns:
-            Decimal when the conversion is possible, None otherwise.
-        """
-        if not from_quote or not to_quote:
-            return None
-        if from_quote == to_quote:
-            return price
-
-        # Normalize USDT ≈ USD (1:1 pegged, common approximation).
-        def _norm(q: str) -> str:
-            return "USD" if q == "USDT" else q
-
-        fq, tq = _norm(from_quote), _norm(to_quote)
-        if fq == tq:
-            return price
-
-        if fx_usd_rls is None or fx_usd_rls <= 0:
-            return None
-
-        if fq == "USD" and tq == "RLS":
-            return price * fx_usd_rls
-        if fq == "RLS" and tq == "USD":
-            return price / fx_usd_rls
-
-        return None
+    # TASK 79.14 — `_convert_price_to_quote` removed as dead code.
+    # Superseded by `_compute_pair_spreads`'s internal conversion
+    # logic (TASK 79.6-FIX-3), which prioritizes provider-implied
+    # rates over the external fx rate this function used. The only
+    # remaining caller was `_dispersion_converted`, also removed
+    # below.
 
 
-    def _dispersion_converted(
-        self,
-        rows: list[ProviderCoin],
-        target_quote: str,
-        reference_prices: dict[str, Decimal],
-    ) -> Optional[float]:
-        """
-        TASK 79.6-FIX — Dispersion of provider prices converted to
-        `target_quote`, using market-implied conversion rates from
-        `reference_prices` (NOT an external FX rate).
-
-        Why reference-implied conversion?
-            The previous version (TASK 79.9.2) converted via an
-            external `fx_usd_rls` rate. When that rate differed from
-            the market-implied rate (e.g. 3,000,000 vs. the actual
-            ~1,000,000 RLS/USD used by Nobitex's own USDT/RLS pair),
-            every multi-provider coin reported a systematic ~108%
-            spread — because converting a Rial price with the wrong
-            rate inflates it by the ratio of the two rates.
-
-            Reference prices are the per-quote medians of provider
-            prices, so they *are* the market-implied rates. Using
-            their ratios guarantees self-consistency: a provider
-            whose price equals the reference price converts back to
-            the same value in any target quote.
-
-        Algorithm:
-            1. Group rows by provider.
-            2. For each provider, pick one price:
-                 • the native target_quote price if reported, else
-                 • `pc.price × ref[target_quote] / ref[pc.quote]`.
-            3. If fewer than two providers contributed → 0.0
-               (single source = no observable spread).
-            4. Median of the converted prices.
-            5. Mean of all pairwise absolute differences / median × 100.
-
-        Returns:
-            0.0     — fewer than 2 providers, or all prices equal.
-            float   — percentage (≥ 0).
-            None    — median is zero (invalid), or `rows` is empty.
-        """
-        if not rows:
-            return None
-
-        by_provider: dict[str, list[ProviderCoin]] = defaultdict(list)
-        for pc in rows:
-            if not pc.provider:
-                continue
-            by_provider[pc.provider].append(pc)
-
-        converted_prices: list[Decimal] = []
-        for provider, provider_rows in by_provider.items():
-            native = next(
-                (pc.price for pc in provider_rows
-                 if pc.quote == target_quote),
-                None,
-            )
-            if native is not None:
-                converted_prices.append(native)
-                continue
-
-            conv: Optional[Decimal] = None
-            for pc in provider_rows:
-                ref_from = reference_prices.get(pc.quote)
-                ref_to   = reference_prices.get(target_quote)
-                if (ref_from is not None and ref_from > 0
-                        and ref_to is not None and ref_to > 0):
-                    conv = pc.price * (ref_to / ref_from)
-                    break
-            if conv is not None:
-                converted_prices.append(conv)
-
-        if len(converted_prices) < 2:
-            return 0.0
-
-        converted_prices.sort()
-        n = len(converted_prices)
-        if n % 2 == 1:
-            median = converted_prices[n // 2]
-        else:
-            median = (converted_prices[n // 2 - 1] + converted_prices[n // 2]) / 2
-        if median == 0:
-            return None
-
-        total_diff = Decimal(0)
-        total_pairs = 0
-        for i in range(n):
-            for j in range(i + 1, n):
-                total_diff += abs(converted_prices[i] - converted_prices[j])
-                total_pairs += 1
-
-        if total_pairs == 0:
-            return 0.0
-
-        mean_diff = total_diff / total_pairs
-        return float(mean_diff / median * 100)
+    # TASK 79.14 — `_dispersion_converted` removed as dead code.
+    # Superseded by `_compute_pair_spreads` (TASK 79.6-FIX-3), which
+    # handles conversion via provider-implied rates and correctly
+    # populates `price_dispersion_pct` through `spread_info["per_quote"]`.
 
 
     def _compute_pair_spreads(
@@ -630,28 +492,10 @@ class Aggregator:
         b = sorted_prices[n // 2]
         return (a + b) / Decimal(2)
 
-    def _dispersion(
-        self, prices: list[Decimal], reference: Decimal
-    ) -> Optional[float]:
-        """
-        Percent dispersion: (max − min) / median × 100.
-
-        Returns None when:
-            • fewer than two observations (no spread to measure),
-            • reference is zero (would divide by zero).
-
-        The result is a `float` because percent values are inherently
-        approximate and JSON-friendly as float.
-        """
-        if len(prices) < 2:
-            return None
-        if reference is None or reference == 0:
-            return None
-        try:
-            spread = (max(prices) - min(prices)) / reference * Decimal(100)
-            return float(spread)
-        except Exception:
-            return None
+    # TASK 79.14 — `_dispersion` removed as dead code.
+    # Superseded by `_compute_pair_spreads` (TASK 79.6-FIX-3), which
+    # computes per-pair spreads; `price_dispersion_pct` is now
+    # populated from `spread_info["per_quote"]` in `_build_coin_data`.
 
     # ----------------------------------------------------------
     # FX
@@ -690,7 +534,7 @@ class Aggregator:
             `implied = RLS / USDT` is treated as a USD/RLS rate
             because USDT tracks the dollar within sub-percent. The
             approximation is the same one already documented in
-            `_fill_quotes` and `_convert_price_to_quote`.
+            `_fill_quotes`.
 
         Returns:
             Decimal of RLS per 1 USD (median), or None if no coin

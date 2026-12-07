@@ -1,6 +1,6 @@
 {
   "name": "crypto_market",
-  "version": "0.6.0",
+  "version": "1.0.1",
   "enabled": true,
   "entrypoint": "CryptoMarketModule",
   "description": "Crypto market data layer. Provides provider interface, aggregation, presence tracking, background poller, JSON API routes, and a public service for consuming modules. No UI pages.",
