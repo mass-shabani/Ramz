@@ -25,6 +25,7 @@
   const DETAIL_API       = '/crypto/coins/api/detail';
   const FAVORITE_API     = '/crypto/coins/api/favorite/toggle';
   const FAV_HANDLER_KEY  = '__cryptoCoinDetailFavHandler';
+  const BACK_HANDLER_KEY = '__cryptoCoinDetailBackHandler';
 
   const root = document.getElementById('coinDetailRoot');
   if (!root) return;
@@ -43,6 +44,28 @@
   const spreadEl   = document.getElementById('detailSpread');
   const providersEl = document.getElementById('detailProviders');
   const updatedEl  = document.getElementById('detailUpdatedAt');
+
+  /* ---------------- Card title/subtitle (TASK 79.12i) ---------------- */
+  /**
+   * Sync the card's title and subtitle with the loaded coin.
+   *
+   * Without this, the card header shows the shell placeholder
+   * (`title="Coin detail"`, `subtitle="Coin detail"`) even after
+   * the coin resolves — producing "Coin detail / Coin detail".
+   *
+   * `ramz-card` exposes `title` and `subtitle` setters that
+   * trigger a rebuild; the component's `_captured` references
+   * keep `#coinDetailRoot` and friends attached, so DOM listeners
+   * on the icon and favorite button survive the rebuild.
+   */
+  function setCardMeta(canonical, name) {
+    try {
+      const card = document.querySelector('ramz-card');
+      if (!card) return;
+      if (canonical) card.title = canonical;
+      if (name)      card.subtitle = name;
+    } catch (_) { /* ignore */ }
+  }
 
   async function load() {
     if (loadingEl) loadingEl.style.display = 'block';
@@ -73,6 +96,10 @@
       }
 
       if (loadingEl) loadingEl.style.display = 'none';
+
+      // TASK 79.12i — sync card title/subtitle with the actual
+      // coin (data.canonical + data.name from _serialize_coin_detail).
+      setCardMeta(data.canonical, data.name);
 
       if (iconEl) iconEl.innerHTML = data.icon_html || '';
       if (favWrap) favWrap.innerHTML = data.favorite_html || '';
@@ -325,6 +352,36 @@
     }
   };
   document.addEventListener('click', window[FAV_HANDLER_KEY]);
+
+  /* ---------------- Back to Markets (TASK 79.12i) ---------------- */
+  /**
+   * Intercept "Back to Markets" so it becomes a partial load
+   * (content-container + pushState through the layout's existing
+   * `ramz:load-content` listener) instead of a full page navigation.
+   *
+   * Without this, `<a href="/panel?section=markets">` re-renders
+   * panel_view on the server — full HTML roundtrip, all scripts
+   * reloaded, transient state lost.
+   *
+   * The `ramz:load-content` event is the standard channel already
+   * wired in `panel_layout.html` (TASK 79.10/79.12b/h2) — it
+   * triggers content-container.load() AND pushState + active-
+   * section highlight through the layout's listener.
+   */
+  if (window[BACK_HANDLER_KEY]) {
+    document.removeEventListener('click', window[BACK_HANDLER_KEY]);
+  }
+  window[BACK_HANDLER_KEY] = function (e) {
+    const a = e.target && e.target.closest
+      ? e.target.closest('a[href*="section=markets"]')
+      : null;
+    if (!a) return;
+    e.preventDefault();
+    window.dispatchEvent(new CustomEvent('ramz:load-content', {
+      detail: { url: '/crypto/coins/partials/list' }
+    }));
+  };
+  document.addEventListener('click', window[BACK_HANDLER_KEY]);
 
   /* ---------------- Default-canonical resolve (TASK 79.12h2) ---------------- */
   async function resolveDefaultCanonical() {

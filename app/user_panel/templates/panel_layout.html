@@ -316,7 +316,21 @@
 
     const section = sectionForUrl(url);
     if (!section) return;   // external/partial load, not a section
-    if (section === currentSection) return;
+
+    // TASK 79.12j — use the URL as source of truth instead of the
+    // `currentSection` variable. `currentSection` can go stale when
+    // a navigation bypasses this listener (e.g. coins_list.js
+    // setupCoinLinks pushes state and calls cc.load() directly,
+    // without dispatching `ramz:load-content`). Comparing against
+    // the browser's address bar guarantees we always mirror it.
+    let urlSection = 'dashboard';
+    try {
+      const _p = new URLSearchParams(window.location.search);
+      urlSection = (_p.get('section') || 'dashboard').trim().toLowerCase();
+    } catch (_) { /* ignore */ }
+
+    if (section === urlSection) return;
+
     try {
       window.history.pushState(
         { section: section },
@@ -336,6 +350,24 @@
     if (cc && typeof cc.load === 'function') {
       cc.load(info.endpoint);
     }
+  });
+
+  // TASK 79.12j — sync sidebar active state with the URL after every
+  // content load. Some navigation paths (e.g. coins_list.js
+  // setupCoinLinks and coin_detail.js load) call
+  // content-container.load() directly without dispatching
+  // `ramz:load-content`, which leaves the sidebar highlighting the
+  // previous section. Reading the URL here — after the content has
+  // been swapped in — guarantees the highlight matches the address
+  // bar. Idempotent: skips the update when the section is unchanged.
+  window.addEventListener('ramz:content-loaded', function () {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const sec = (p.get('section') || 'dashboard').trim().toLowerCase();
+      if (!sec) return;
+      if (sec === currentSection) return;
+      setActiveSection(sec);
+    } catch (_) { /* ignore */ }
   });
 })();
 </script>
