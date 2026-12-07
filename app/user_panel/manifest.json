@@ -1,6 +1,6 @@
 {
   "name": "user_panel",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "enabled": true,
   "entrypoint": "UserPanelModule",
   "description": "User panel with Lit-based dashboard, sidebar and topbar components.",

@@ -29,8 +29,10 @@
   const root = document.getElementById('coinDetailRoot');
   if (!root) return;
 
-  const canonical = (root.getAttribute('data-canonical') || '').trim();
-  if (!canonical) return;
+  // TASK 79.12h2 — canonical may be empty (opened via sidebar
+  // without an explicit coin). In that case boot() resolves it
+  // from last-opened → first coin from the picker.
+  let canonical = (root.getAttribute('data-canonical') || '').trim();
 
   const loadingEl  = document.getElementById('coinDetailLoading');
   const errorEl    = document.getElementById('coinDetailError');
@@ -324,5 +326,82 @@
   };
   document.addEventListener('click', window[FAV_HANDLER_KEY]);
 
-  load();
+  /* ---------------- Default-canonical resolve (TASK 79.12h2) ---------------- */
+  async function resolveDefaultCanonical() {
+    // 1. Try last-opened.
+    try {
+      const r = await fetch('/crypto/coins/api/last-opened', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type':     'application/json',
+          'Accept':           'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: '{}',
+      });
+      const data = await r.json();
+      if (data && data.status === 'success' && data.canonical) {
+        return String(data.canonical).trim().toUpperCase();
+      }
+    } catch (_) { /* ignore */ }
+
+    // 2. Fall back to the first coin from the picker (sorted by
+    // canonical) — same ordering used by the sidebar picker.
+    try {
+      const r = await fetch('/crypto/coins/api/picker', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type':     'application/json',
+          'Accept':           'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: '{}',
+      });
+      const data = await r.json();
+      if (data && data.status === 'success'
+              && Array.isArray(data.coins)
+              && data.coins.length > 0) {
+        return String(data.coins[0].canonical || '')
+          .trim().toUpperCase();
+      }
+    } catch (_) { /* ignore */ }
+
+    return '';
+  }
+
+  async function boot() {
+    if (!canonical) {
+      canonical = await resolveDefaultCanonical();
+      if (!canonical) {
+        if (loadingEl) loadingEl.style.display = 'none';
+        if (errorEl) {
+          errorEl.textContent =
+            'No coins available. Please open the Markets page first.';
+          errorEl.style.display = 'block';
+        }
+        return;
+      }
+      // Mirror the resolved canonical into the shell so subsequent
+      // re-runs (e.g. after a resize) see it.
+      try { root.setAttribute('data-canonical', canonical); } catch (_) {}
+
+      // Reflect in the URL without adding a history entry — the
+      // sidebar click already pushed `/panel?section=coin`, and we
+      // want the back button to go to the previous section, not to
+      // the same page without `canonical`.
+      try {
+        window.history.replaceState(
+          { section: 'coin', canonical: canonical },
+          '',
+          '/panel?section=coin&canonical=' + encodeURIComponent(canonical)
+        );
+      } catch (_) { /* ignore */ }
+    }
+
+    await load();
+  }
+
+  boot();
 })();

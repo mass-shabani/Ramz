@@ -48,21 +48,20 @@
           </svg>
         </ramz-menu-item>
 
-        {# TASK 79.12d1 — Coin Detail menu-item (sidebar).
-           - No `endpoint` attribute → menu-item.js _onClick returns
-             early (no preventDefault, no activation). The anchor
-             `href="#"` is a no-op.
-           - `data-picker="coins"` is the hook that TASK 79.12d2
-             uses (capture-phase click listener on the document) to
-             open the coin picker dropdown and call preventDefault.
-           - `data-section="coin"` marks it active when the current
-             URL is `?section=coin&canonical=X` (set server-side by
-             panel_view via the Jinja `active_section` variable). #}
+        {# TASK 79.12h2 — Coin Detail menu-item (sidebar).
+           - Now a real endpoint (no picker): clicking it loads the
+             detail shell via content-container, and coin_detail.js
+             resolves the default canonical (last-opened → first
+             coin from picker).
+           - `data-picker` removed; the picker remains on the card
+             icon inside the detail page (TASK 79.12g).
+           - `data-section="coin"` marks it active when the URL is
+             `?section=coin[&canonical=X]`. #}
         <ramz-menu-item
           label="Coin Detail"
-          href="#"
+          href="/panel?section=coin"
+          endpoint="/crypto/coins/partials/detail"
           data-section="coin"
-          data-picker="coins"
           {% if active_section == 'coin' %}active{% endif %}>
           <svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -229,10 +228,12 @@
                       + encodeURIComponent(canonical),
           };
         }
-        // Coin without canonical → dashboard fallback.
+        // TASK 79.12h2 — no dashboard fallback. Load the shell
+        // without canonical; coin_detail.js resolves the default
+        // (last-opened → first coin from picker).
         return {
-          section:  'dashboard',
-          endpoint: SECTION_ENDPOINTS['dashboard'],
+          section:  'coin',
+          endpoint: '/crypto/coins/partials/detail',
         };
       }
       if (section === 'markets') {
@@ -269,12 +270,11 @@
   }
 
   function setActiveSection(section) {
-    // TASK 79.11.1 — "coin" is a sub-route of "markets" with no
-    // menu item of its own; highlight the Markets item instead.
-    const effective = (section === 'coin') ? 'markets' : section;
+    // TASK 79.12h2 — "coin" now has its own menu-item; no mapping
+    // to "markets" is needed.
     const items = document.querySelectorAll('ramz-menu-item[data-section]');
     items.forEach(function (item) {
-      if (item.getAttribute('data-section') === effective) {
+      if (item.getAttribute('data-section') === section) {
         item.activate();
       } else {
         item.deactivate();
@@ -287,6 +287,33 @@
   window.addEventListener('ramz:load-content', function (e) {
     const url = e && e.detail && e.detail.url;
     if (!url) return;
+
+    // TASK 79.12h2 — special case for the coin detail endpoint.
+    // It takes an optional `canonical` query param, so it is not
+    // in SECTION_ENDPOINTS. We mirror the URL to `?section=coin`
+    // (with or without `canonical`) so the sidebar item highlights
+    // and the URL is shareable.
+    if (url.indexOf('/crypto/coins/partials/detail') === 0) {
+      let canonical = '';
+      try {
+        const u = new URL(url, window.location.origin);
+        canonical = (u.searchParams.get('canonical') || '')
+          .trim().toUpperCase();
+      } catch (_) { /* ignore */ }
+      const newUrl = canonical
+        ? '/panel?section=coin&canonical=' + encodeURIComponent(canonical)
+        : '/panel?section=coin';
+      try {
+        window.history.pushState(
+          { section: 'coin', canonical: canonical || null },
+          '',
+          newUrl
+        );
+      } catch (_) { /* ignore */ }
+      setActiveSection('coin');
+      return;
+    }
+
     const section = sectionForUrl(url);
     if (!section) return;   // external/partial load, not a section
     if (section === currentSection) return;

@@ -304,9 +304,11 @@ def register_routes(
                     f"/crypto/coins/partials/detail?canonical={canonical}"
                 )
             else:
-                # Missing canonical → fall back to dashboard.
-                active_section  = "dashboard"
-                initial_endpoint = section_endpoints["dashboard"]
+                # TASK 79.12h2 — no dashboard fallback. The shell
+                # renders with an empty canonical; coin_detail.js
+                # resolves it client-side (last-opened → first
+                # coin from the picker).
+                initial_endpoint = "/crypto/coins/partials/detail"
         elif active_section == "markets":
             try:
                 _m = (
