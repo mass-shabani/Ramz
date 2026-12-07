@@ -243,6 +243,67 @@
     });
   }
 
+  /* ---------------- Coin links (TASK 79.12f) ---------------- */
+  /**
+   * Intercept clicks on coin rows in the markets table so that
+   * opening a coin detail becomes a partial load (content-container
+   * + pushState) instead of a full page navigation.
+   *
+   * Without this, `<a class="coin-cell" href="?section=coin&...">`
+   * triggers a browser navigation: the server re-renders
+   * panel_view (full HTML roundtrip), losing scroll position,
+   * reloading every script, and resetting transient UI state.
+   *
+   * Event delegation is on the <ramz-table> element itself, which
+   * survives setData / setColumns (only thead/tbody children are
+   * rebuilt). The `data-coin-links-delegated` guard prevents
+   * duplicate bindings across fetches.
+   */
+  function setupCoinLinks() {
+    const table = getTable();
+    if (!table) return;
+    if (table.getAttribute('data-coin-links-delegated') === '1') return;
+    table.setAttribute('data-coin-links-delegated', '1');
+
+    table.addEventListener('click', function (evt) {
+      const a = evt.target && evt.target.closest
+        ? evt.target.closest('a[href*="section=coin"]')
+        : null;
+      if (!a || !table.contains(a)) return;
+
+      // Extract canonical from the resolved href. `a.href` returns
+      // the absolute URL so query-string parsing works regardless
+      // of the relative form used in the row HTML.
+      let canonical = '';
+      try {
+        const url = new URL(a.href, window.location.origin);
+        canonical = (url.searchParams.get('canonical') || '')
+          .trim().toUpperCase();
+      } catch (_) {
+        return;
+      }
+      if (!canonical) return;
+
+      evt.preventDefault();
+
+      try {
+        window.history.pushState(
+          { section: 'coin', canonical: canonical },
+          '',
+          '/panel?section=coin&canonical=' + encodeURIComponent(canonical)
+        );
+      } catch (_) { /* ignore */ }
+
+      const cc = document.querySelector('content-container');
+      if (cc && typeof cc.load === 'function') {
+        cc.load(
+          '/crypto/coins/partials/detail?canonical='
+          + encodeURIComponent(canonical)
+        );
+      }
+    });
+  }
+
   /* ---------------- Card subtitle (TASK 79.12c) ---------------- */
   function updateCardSubtitle(tab, total) {
     const card = document.getElementById('coinsListCard');
@@ -306,6 +367,7 @@
       if (Array.isArray(res.data.rows)) {
         table.setData(res.data.rows);
       }
+      setupCoinLinks();
 
       applyTab(state.tab);
       updateCardSubtitle(state.tab, res.data.total || 0);
