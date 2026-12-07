@@ -193,11 +193,28 @@ class CryptoCoinsModule(IModule):
                     "/crypto/coins/partials/fiat",
                     "/static/crypto_coins/js/market_tabs.js",
                 )
+                # TASK 79.12d2 — coin picker. Registered on every
+                # page that renders the sidebar (list, fiat, detail,
+                # dashboard) so opening the picker works from
+                # anywhere. The script guards against duplicate
+                # listeners on `window`, so registering it for
+                # several URLs is safe.
+                for _picker_url in (
+                    "/crypto/coins/partials/list",
+                    "/crypto/coins/partials/fiat",
+                    "/crypto/coins/partials/detail",
+                    "/panel/dashboard",
+                ):
+                    component_service.register_content_script(
+                        _picker_url,
+                        "/static/crypto_coins/js/coin_picker.js",
+                    )
                 if logger:
                     logger.log(
                         "crypto_coins content scripts registered "
                         "(list, settings, top-coins-widget, presence, "
-                        "settings-account, detail, market-tabs)",
+                        "settings-account, detail, market-tabs, "
+                        "coin-picker)",
                         tag="crypto_coins",
                     )
             except Exception as exc:

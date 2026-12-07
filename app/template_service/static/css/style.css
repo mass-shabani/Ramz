@@ -4619,3 +4619,121 @@ reveal-on-hover behaviour is preserved via JS below. */
   width: 14px;
   height: 14px;
 }
+
+/* ==========================================================================
+    crypto coins — sidebar coin picker dropdown
+   ========================================================================== 
+   TASK 79.12d2 — positioned beside the "Coin Detail" sidebar item
+   by coin_picker.js (position: fixed). The dropdown lives in
+   document.body so sidebar overflow does not clip it. */
+
+.coin-picker-dropdown{
+  position: fixed;
+  z-index: 9999;
+  width: 320px;
+  max-height: 480px;
+  display: none;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+.coin-picker-search{
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+}
+.coin-picker-search::placeholder{
+  color: var(--muted);
+}
+.coin-picker-search:focus{
+  background: rgba(99,102,241,0.05);
+}
+
+.coin-picker-list{
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.coin-picker-item{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  transition: background 100ms ease;
+}
+.coin-picker-item:hover{
+  background: var(--panel-2);
+}
+.coin-picker-item:focus-visible{
+  outline: 2px solid var(--primary-light);
+  outline-offset: -2px;
+}
+
+.coin-picker-icon,
+.coin-picker-initials{
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.coin-picker-initials{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  background: linear-gradient(135deg,#6366f1,#818cf8);
+  color: #fff;
+}
+
+.coin-picker-text{
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.coin-picker-name{
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coin-picker-canonical{
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.coin-picker-empty{
+  padding: 18px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .coin-picker-item{
+    transition: none;
+  }
+}
