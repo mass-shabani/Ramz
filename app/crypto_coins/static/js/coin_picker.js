@@ -131,12 +131,46 @@
    * never gets clipped off-screen. When the "right" placement has
    * no room, it flips to the left side of the trigger.
    */
+  /**
+   * TASK 79.12g-FIX — position the dropdown relative to its trigger.
+   *
+   * Custom elements such as <ramz-menu-item> use `display: contents`,
+   * which means `getBoundingClientRect()` on the outer element
+   * returns a zero-size rect. In that case we walk to the first
+   * visible descendant (typically `<a class="nav-item">` built by
+   * menu-item.js) and anchor the dropdown to it instead.
+   *
+   * Two placements are supported via `data-picker-placement`:
+   *   • "right" (default, sidebar item) — to the right of trigger.
+   *   • "below" — below the trigger, left-aligned (card icon).
+   *
+   * Both paths clamp horizontally to the viewport so the dropdown
+   * never gets clipped off-screen. When "right" has no room, it
+   * flips to the left side of the trigger.
+   */
   function _positionDropdown(triggerEl) {
     if (!triggerEl || !state.dropdownEl) return;
-    const rect = triggerEl.getBoundingClientRect();
     const dd = state.dropdownEl;
     const ddWidth = 320;   // matches .coin-picker-dropdown width in CSS
     const margin = 8;
+
+    // Resolve a rect-bearing element. `display: contents` on the
+    // trigger makes its own rect degenerate; fall back to the first
+    // visible descendant so the anchor matches what the user sees.
+    let anchorEl = triggerEl;
+    let rect = triggerEl.getBoundingClientRect();
+    if ((rect.width === 0 && rect.height === 0) || !rect.right) {
+      const inner = triggerEl.querySelector(
+        '.nav-item, a, button, [class*="-item"]'
+      );
+      if (inner) {
+        const innerRect = inner.getBoundingClientRect();
+        if (innerRect.width > 0 || innerRect.height > 0) {
+          anchorEl = inner;
+          rect = innerRect;
+        }
+      }
+    }
 
     const placement =
       triggerEl.getAttribute('data-picker-placement') || 'right';
