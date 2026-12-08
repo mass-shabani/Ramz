@@ -6,6 +6,7 @@ from pathlib import Path
 from massir.core.interfaces import IModule, ModuleContext
 from massir.core.hook_types import SystemHook
 from .manager import TemplateManager, MenuManager, AssetService
+from .injection import InjectionRegistry
 
 
 class TemplateServiceModule(IModule):
@@ -28,10 +29,13 @@ class TemplateServiceModule(IModule):
         template_manager = TemplateManager(templates_dir=templates_dir, logger=logger)
         menu_manager = MenuManager(logger)
         asset_service = AssetService(logger)
+        inject_service = InjectionRegistry(logger=logger)
+        template_manager.set_injection_registry(inject_service)
         
         context.services.set("template_service", template_manager)
         context.services.set("menu_manager", menu_manager)
         context.services.set("asset_service", asset_service)
+        context.services.set("inject_service", inject_service)
         
         if not http_api:
             if logger:

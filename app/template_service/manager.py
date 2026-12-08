@@ -70,8 +70,20 @@ class TemplateManager:
         env.globals['get_global_css'] = lambda: self.global_css
         env.globals['get_global_js'] = lambda: self.global_js
         env.globals['get_module_assets'] = self.get_module_assets
+        registry = getattr(self, "injection_registry", None)
+        if registry is not None:
+            env.globals['inject'] = registry.get_markup
+            env.globals['has_inject'] = registry.has
+        else:
+            env.globals['inject'] = lambda key, **params: ""
+            env.globals['has_inject'] = lambda key: False
         
         return env
+
+    def set_injection_registry(self, registry):
+        """Attach an InjectionRegistry and rebuild the Jinja environment."""
+        self.injection_registry = registry
+        self.env = self._create_jinja_env()
 
     def register_template_directory(self, directory: str, module_name: str = None):
         """Register a template directory from another module."""
