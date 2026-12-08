@@ -29,7 +29,10 @@ class TemplateServiceModule(IModule):
         template_manager = TemplateManager(templates_dir=templates_dir, logger=logger)
         menu_manager = MenuManager(logger)
         asset_service = AssetService(logger)
-        inject_service = InjectionRegistry(logger=logger)
+        inject_service = InjectionRegistry(
+            logger=logger,
+            allowed_roots=[module_dir.parent],
+        )
         template_manager.set_injection_registry(inject_service)
         
         context.services.set("template_service", template_manager)

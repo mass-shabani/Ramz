@@ -11,8 +11,10 @@ This module provides a named content registry that can later be used by:
 Current supported source kinds:
 - inline: literal content registered by trusted module code.
 - file: whole text file loaded from disk.
+- fragment: literal region between two markers inside a text file.
+- data_uri: file bytes encoded as a base64 data URI.
 
-Future phases may add fragment, data_uri, callable, template, bundle and sprite
+Future phases may add callable, template, bundle and sprite
 helpers without changing the public registration shape.
 
 Important output contract:
@@ -22,7 +24,9 @@ result with Markup or use `get_markup()` to avoid double escaping.
 
 from __future__ import annotations
 
+import base64
 import json
+import mimetypes
 import threading
 import time
 from collections.abc import Iterable
@@ -35,6 +39,8 @@ from markupsafe import Markup, escape
 
 KIND_INLINE = "inline"
 KIND_FILE = "file"
+KIND_FRAGMENT = "fragment"
+KIND_DATA_URI = "data_uri"
 
 OUTPUT_MARKUP = "markup"
 OUTPUT_TEXT = "text"
@@ -50,6 +56,8 @@ CACHE_NONE = "none"
 SUPPORTED_KINDS = {
     KIND_INLINE,
     KIND_FILE,
+    KIND_FRAGMENT,
+    KIND_DATA_URI,
 }
 
 SUPPORTED_OUTPUTS = {
@@ -98,17 +106,31 @@ class InjectionRegistry:
     """
     Named content registry for server-side injection.
 
-    The registry is intentionally synchronous in Phase 80.1. Async providers,
-    TTL/user-scoped caching, fragment extraction, data URI generation and
-    placeholder substitution are added in later Phase 80 tasks.
+    The registry is intentionally synchronous. Async providers, TTL and
+    user-scoped caching, and placeholder substitution are added in later
+    Phase 80 tasks.
     """
 
-    def __init__(self, logger: Any = None) -> None:
+    def __init__(
+        self,
+        logger: Any = None,
+        allowed_roots: Iterable[str | Path] | None = None,
+    ) -> None:
         self._logger = logger
         self._items: dict[str, InjectionItem] = {}
         self._cache: dict[str, CacheEntry] = {}
         self._missing_logged: set[str] = set()
         self._lock = threading.RLock()
+        raw_roots = allowed_roots
+        if isinstance(raw_roots, (str, Path)):
+            raw_roots = (raw_roots,)
+        roots: list[Path] = []
+        for root in (raw_roots or ()):
+            try:
+                roots.append(Path(root).expanduser().resolve())
+            except Exception:
+                self._log("warning", "Injection allowed_root ignored: %r", root)
+        self._allowed_roots: tuple[Path, ...] = tuple(roots)
 
     # ------------------------------------------------------------------
     # Registration
@@ -174,8 +196,8 @@ class InjectionRegistry:
                 f"Supported caches: {sorted(SUPPORTED_CACHES)}"
             )
 
-        if cache == CACHE_MTIME and kind != KIND_FILE:
-            raise ValueError("Cache policy 'mtime' is only valid for file items.")
+        if cache == CACHE_MTIME and kind not in (KIND_FILE, KIND_FRAGMENT, KIND_DATA_URI):
+            raise ValueError("Cache policy 'mtime' is only valid for file-based items.")
 
         normalized_tags: tuple[str, ...]
         if tags is None:
@@ -191,7 +213,7 @@ class InjectionRegistry:
             if content is None:
                 raise ValueError(f"Inline injection '{key}' requires content.")
 
-        elif kind == KIND_FILE:
+        elif kind in (KIND_FILE, KIND_FRAGMENT, KIND_DATA_URI):
             if path is None:
                 raise ValueError(f"File injection '{key}' requires path.")
 
@@ -204,6 +226,25 @@ class InjectionRegistry:
                     key,
                     resolved_path,
                 )
+
+        if kind == KIND_FRAGMENT:
+            start_marker = options.get("start")
+            end_marker = options.get("end")
+            if not isinstance(start_marker, str) or not start_marker:
+                raise ValueError(f"Fragment injection '{key}' requires a non-empty 'start' marker.")
+            if not isinstance(end_marker, str) or not end_marker:
+                raise ValueError(f"Fragment injection '{key}' requires a non-empty 'end' marker.")
+
+        if kind == KIND_DATA_URI:
+            mime = options.get("mime")
+            if mime is not None and (not isinstance(mime, str) or not mime.strip()):
+                raise ValueError(f"Data URI injection '{key}' mime must be a non-empty string.")
+
+        if resolved_path is not None and not self._is_path_allowed(resolved_path):
+            raise ValueError(
+                f"Injection path for '{key}' is outside the allowed roots: "
+                f"{resolved_path}"
+            )
 
         item = InjectionItem(
             key=key,
@@ -325,6 +366,54 @@ class InjectionRegistry:
         """
         return Markup(self.get(key, **params))
 
+    def url(self, key: str, **params: Any) -> str:
+        """
+        Resolve an injection key and return the RAW string value.
+
+        Intended for URL-ish payloads (data URIs, asset URLs) that must be
+        usable outside HTML — e.g. in JSON responses or Python string
+        building. No HTML escaping is applied here.
+
+        Unknown keys and provider errors fail soft exactly like `get()`.
+        """
+        with self._lock:
+            item = self._items.get(key)
+
+            if item is None:
+                if key not in self._missing_logged:
+                    self._missing_logged.add(key)
+                    self._log("warning", "Injection key not registered: %s", key)
+
+                return ""
+
+            try:
+                raw = self._resolve_raw_locked(item)
+                return "" if raw is None else str(raw)
+
+            except Exception as exc:
+                self._log(
+                    "warning",
+                    "Injection url resolve failed: key=%s error=%s",
+                    key,
+                    exc,
+                )
+
+                entry = self._cache.get(key)
+
+                if entry is not None:
+                    return "" if entry.raw is None else str(entry.raw)
+
+                return str(item.fallback)
+
+    def url_markup(self, key: str, **params: Any) -> Markup:
+        """
+        Resolve an injection key as an attribute-safe, Jinja-safe URL.
+
+        The raw value is HTML-escaped and then marked safe, so Jinja's
+        autoescape does not escape it a second time.
+        """
+        return Markup(escape(self.url(key, **params)))
+
     def info(self) -> dict[str, dict[str, Any]]:
         """Return registry metadata without exposing raw content."""
         with self._lock:
@@ -402,14 +491,78 @@ class InjectionRegistry:
         if item.kind == KIND_INLINE:
             return item.content
 
-        if item.kind == KIND_FILE:
+        if item.kind in (KIND_FILE, KIND_FRAGMENT, KIND_DATA_URI):
             if item.path is None:
                 raise ValueError(f"File injection '{item.key}' has no path.")
 
+            if item.kind == KIND_DATA_URI:
+                return self._read_data_uri_locked(item)
+
             encoding = str(item.options.get("encoding", "utf-8"))
-            return item.path.read_text(encoding=encoding)
+            text = item.path.read_text(encoding=encoding)
+
+            if item.kind == KIND_FRAGMENT:
+                return self._extract_fragment(text, item)
+
+            return text
 
         raise ValueError(f"Unsupported injection kind: {item.kind}")
+
+    def _extract_fragment(self, text: str, item: InjectionItem) -> str:
+        """Extract literal text between start/end markers."""
+        start = item.options.get("start")
+        end = item.options.get("end")
+
+        if not isinstance(start, str) or not start:
+            raise ValueError(f"Fragment injection '{item.key}' has invalid 'start' marker.")
+        if not isinstance(end, str) or not end:
+            raise ValueError(f"Fragment injection '{item.key}' has invalid 'end' marker.")
+
+        start_index = text.find(start)
+        if start_index < 0:
+            raise ValueError(f"Fragment start marker not found for '{item.key}'.")
+
+        content_start = start_index + len(start)
+        end_index = text.find(end, content_start)
+        if end_index < 0:
+            raise ValueError(f"Fragment end marker not found for '{item.key}'.")
+
+        return text[content_start:end_index]
+
+    def _read_data_uri_locked(self, item: InjectionItem) -> str:
+        """Read a file and return a base64 data URI."""
+        if item.path is None:
+            raise ValueError(f"Data URI injection '{item.key}' has no path.")
+
+        mime = item.options.get("mime")
+        if mime is None:
+            guessed, _ = mimetypes.guess_type(str(item.path))
+            mime = guessed or "application/octet-stream"
+
+        mime = str(mime)
+        data = item.path.read_bytes()
+        encoded = base64.b64encode(data).decode("ascii")
+        return f"data:{mime};base64,{encoded}"
+
+    def _is_path_allowed(self, path: Path) -> bool:
+        """
+        Return True if `path` is inside one of the configured allowed roots.
+
+        When no roots are configured the registry is unrestricted, which
+        keeps standalone/test usage working. Production wiring passes
+        allowed_roots so file-based injections cannot escape the app tree.
+        """
+        if not self._allowed_roots:
+            return True
+
+        for root in self._allowed_roots:
+            try:
+                path.relative_to(root)
+                return True
+            except ValueError:
+                continue
+
+        return False
 
     def _stat_file_locked(self, item: InjectionItem) -> Any:
         """Stat file for mtime cache validation."""
@@ -498,6 +651,8 @@ __all__ = [
     "CacheEntry",
     "KIND_INLINE",
     "KIND_FILE",
+    "KIND_FRAGMENT",
+    "KIND_DATA_URI",
     "OUTPUT_MARKUP",
     "OUTPUT_TEXT",
     "OUTPUT_ATTR",

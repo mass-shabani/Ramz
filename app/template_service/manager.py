@@ -74,9 +74,11 @@ class TemplateManager:
         if registry is not None:
             env.globals['inject'] = registry.get_markup
             env.globals['has_inject'] = registry.has
+            env.globals['inject_url'] = registry.url_markup
         else:
             env.globals['inject'] = lambda key, **params: ""
             env.globals['has_inject'] = lambda key: False
+            env.globals['inject_url'] = lambda key, **params: ""
         
         return env
 
