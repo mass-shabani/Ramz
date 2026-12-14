@@ -1,7 +1,7 @@
 """
 Content injection registry for Ramz template_service.
 
-Phase 80.1 — MVP core.
+Phase 80.3 — hardened content injection core.
 
 This module provides a named content registry that can later be used by:
 - Jinja templates through template_service globals.
@@ -27,6 +27,7 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import re
 import threading
 import time
 from collections.abc import Iterable
@@ -143,7 +144,7 @@ class InjectionRegistry:
         *,
         content: Any = None,
         path: str | Path | None = None,
-        output: str = OUTPUT_MARKUP,
+        output: str | None = None,
         cache: str | None = None,
         module_name: str | None = None,
         tags: Iterable[str] = (),
@@ -180,6 +181,9 @@ class InjectionRegistry:
                 f"Unsupported injection kind '{kind}' for key '{key}'. "
                 f"Supported kinds: {sorted(SUPPORTED_KINDS)}"
             )
+
+        if output is None:
+            output = OUTPUT_URL if kind == KIND_DATA_URI else OUTPUT_MARKUP
 
         if output not in SUPPORTED_OUTPUTS:
             raise ValueError(
@@ -237,8 +241,10 @@ class InjectionRegistry:
 
         if kind == KIND_DATA_URI:
             mime = options.get("mime")
-            if mime is not None and (not isinstance(mime, str) or not mime.strip()):
-                raise ValueError(f"Data URI injection '{key}' mime must be a non-empty string.")
+            if mime is not None:
+                if not isinstance(mime, str) or not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", mime.strip()):
+                    raise ValueError(f"Data URI injection '{key}' mime must be a valid type/subtype token.")
+                options["mime"] = mime.strip()
 
         if resolved_path is not None and not self._is_path_allowed(resolved_path):
             raise ValueError(
@@ -355,7 +361,7 @@ class InjectionRegistry:
                 if entry is not None:
                     return self._format_output(item, entry.raw)
 
-                return self._format_output(item, item.fallback)
+                return self._format_fallback(item)
 
     def get_markup(self, key: str, **params: Any) -> Markup:
         """
@@ -403,7 +409,7 @@ class InjectionRegistry:
                 if entry is not None:
                     return "" if entry.raw is None else str(entry.raw)
 
-                return str(item.fallback)
+                return self._fallback_raw(item)
 
     def url_markup(self, key: str, **params: Any) -> Markup:
         """
@@ -495,6 +501,10 @@ class InjectionRegistry:
             if item.path is None:
                 raise ValueError(f"File injection '{item.key}' has no path.")
 
+            resolved = item.path.resolve()
+            if not self._is_path_allowed(resolved):
+                raise ValueError(f"Injection path escaped allowed roots at read time: {resolved}")
+
             if item.kind == KIND_DATA_URI:
                 return self._read_data_uri_locked(item)
 
@@ -575,6 +585,24 @@ class InjectionRegistry:
     # Output formatting
     # ------------------------------------------------------------------
 
+    def _fallback_raw(self, item: InjectionItem) -> str:
+        """Return a raw fallback string; JSON fallbacks must be valid JSON."""
+        if item.output == OUTPUT_JSON:
+            text = item.fallback or "null"
+            try:
+                json.loads(text)
+                return text
+            except Exception:
+                return json.dumps(item.fallback)
+        return str(item.fallback)
+
+    def _format_fallback(self, item: InjectionItem) -> str | Markup:
+        """Format fallback according to output mode without breaking JSON."""
+        raw = self._fallback_raw(item)
+        if item.output == OUTPUT_JSON:
+            return "null" if raw == "null" else self._json_dumps_safe(json.loads(raw))
+        return self._format_output(item, raw)
+
     def _format_output(self, item: InjectionItem, raw: Any) -> str | Markup:
         """Format raw content according to the registered output mode."""
         if raw is None:
@@ -587,7 +615,7 @@ class InjectionRegistry:
             return str(escape(str(raw)))
 
         if item.output == OUTPUT_ATTR:
-            return str(escape(str(raw)))
+            return str(escape(str(raw))).replace("`", "&#96;")
 
         if item.output == OUTPUT_JSON:
             return self._json_dumps_safe(raw)
