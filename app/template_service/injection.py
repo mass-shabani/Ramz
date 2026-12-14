@@ -95,12 +95,18 @@ class InjectionItem:
 
 @dataclass
 class CacheEntry:
-    """Cached raw resolved content."""
+    """Cached raw and preformatted injection values."""
 
     raw: Any
+    value: str | Markup = ""
+    markup: Markup = Markup("")
+    raw_text: str = ""
+    url_markup: Markup = Markup("")
     mtime_ns: int | None = None
     size: int | None = None
     resolved_at: float = field(default_factory=time.time)
+    checked_at: float = 0.0
+    stale_since: float | None = None
 
 
 class InjectionRegistry:
@@ -121,6 +127,8 @@ class InjectionRegistry:
         self._items: dict[str, InjectionItem] = {}
         self._cache: dict[str, CacheEntry] = {}
         self._missing_logged: set[str] = set()
+        self._error_logged: set[str] = set()
+        self._log_cache_max = 512
         self._lock = threading.RLock()
         raw_roots = allowed_roots
         if isinstance(raw_roots, (str, Path)):
@@ -315,110 +323,46 @@ class InjectionRegistry:
 
     def has(self, key: str) -> bool:
         """Return True if an injection key is registered."""
-        with self._lock:
-            return key in self._items
+        return key in self._items
 
     def keys(self) -> list[str]:
         """Return sorted registered keys."""
-        with self._lock:
-            return sorted(self._items.keys())
+        return sorted(list(self._items))
 
     def get(self, key: str, **params: Any) -> str | Markup:
         """
         Resolve an injection key and return HTML-insertion-ready output.
 
-        Unknown keys fail soft: return empty string and log once.
-        Provider errors fail soft: return cached value if available, otherwise
-        the registered fallback.
-
-        Params are accepted for API compatibility with future dynamic providers.
-        Inline/file providers currently ignore params.
+        Hot path for permanent cached items is lock-free and returns a
+        preformatted value. Unknown keys and provider errors fail soft.
         """
-        with self._lock:
-            item = self._items.get(key)
-
-            if item is None:
-                if key not in self._missing_logged:
-                    self._missing_logged.add(key)
-                    self._log("warning", "Injection key not registered: %s", key)
-
-                return ""
-
-            try:
-                raw = self._resolve_raw_locked(item)
-                return self._format_output(item, raw)
-
-            except Exception as exc:
-                self._log(
-                    "warning",
-                    "Injection resolve failed: key=%s error=%s",
-                    key,
-                    exc,
-                )
-
-                entry = self._cache.get(key)
-
-                if entry is not None:
-                    return self._format_output(item, entry.raw)
-
-                return self._format_fallback(item)
+        return self._resolve(key, params, mode="value")
 
     def get_markup(self, key: str, **params: Any) -> Markup:
         """
-        Resolve an injection key and mark the final output as safe for Jinja.
+        Resolve an injection key as Jinja-safe markup.
 
-        This is the recommended helper for Jinja globals because `get()` already
-        applies the selected output escaping/encoding.
+        The returned value is preformatted and already marked safe where
+        appropriate, so Jinja autoescape does not double-escape it.
         """
-        return Markup(self.get(key, **params))
+        return self._resolve(key, params, mode="markup")
 
     def url(self, key: str, **params: Any) -> str:
         """
         Resolve an injection key and return the RAW string value.
 
-        Intended for URL-ish payloads (data URIs, asset URLs) that must be
-        usable outside HTML — e.g. in JSON responses or Python string
-        building. No HTML escaping is applied here.
-
-        Unknown keys and provider errors fail soft exactly like `get()`.
+        Intended for URL-ish payloads usable outside HTML. No HTML escaping
+        is applied here. Unknown keys and provider errors fail soft.
         """
-        with self._lock:
-            item = self._items.get(key)
-
-            if item is None:
-                if key not in self._missing_logged:
-                    self._missing_logged.add(key)
-                    self._log("warning", "Injection key not registered: %s", key)
-
-                return ""
-
-            try:
-                raw = self._resolve_raw_locked(item)
-                return "" if raw is None else str(raw)
-
-            except Exception as exc:
-                self._log(
-                    "warning",
-                    "Injection url resolve failed: key=%s error=%s",
-                    key,
-                    exc,
-                )
-
-                entry = self._cache.get(key)
-
-                if entry is not None:
-                    return "" if entry.raw is None else str(entry.raw)
-
-                return self._fallback_raw(item)
+        return self._resolve(key, params, mode="raw")
 
     def url_markup(self, key: str, **params: Any) -> Markup:
         """
         Resolve an injection key as an attribute-safe, Jinja-safe URL.
 
-        The raw value is HTML-escaped and then marked safe, so Jinja's
-        autoescape does not escape it a second time.
+        The returned value is pre-escaped and marked safe.
         """
-        return Markup(escape(self.url(key, **params)))
+        return self._resolve(key, params, mode="url")
 
     def info(self) -> dict[str, dict[str, Any]]:
         """Return registry metadata without exposing raw content."""
@@ -448,52 +392,124 @@ class InjectionRegistry:
         return self.has(key)
 
     def __len__(self) -> int:
-        with self._lock:
-            return len(self._items)
+        return len(self._items)
 
     # ------------------------------------------------------------------
     # Internal resolution
     # ------------------------------------------------------------------
 
-    def _resolve_raw_locked(self, item: InjectionItem) -> Any:
-        """Resolve raw content. Caller must hold self._lock."""
-        if item.cache == CACHE_NONE:
-            return self._read_source_locked(item)
+    def _resolve(self, key: str, params: dict[str, Any], *, mode: str = "value") -> str | Markup:
+        """
+        Shared resolver for get/get_markup/url/url_markup.
 
-        entry = self._cache.get(item.key)
+        Permanent cached items return preformatted values without a lock.
+        File mtime checks are throttled by the mtime_interval option.
+        """
+        item = self._items.get(key)
+        if item is None:
+            if self._note_once(self._missing_logged, key):
+                self._log("warning", "Injection key not registered: %s", key)
+            return ""
 
+        entry = self._cache.get(key)
+        if entry is not None and item.cache == CACHE_PERMANENT:
+            return self._entry_value(entry, mode)
+
+        try:
+            if entry is not None and self._entry_fresh(item, entry):
+                return self._entry_value(entry, mode)
+            new_entry = self._build_entry(item)
+        except Exception as exc:
+            return self._resolve_error(item, key, entry, exc, mode=mode)
+
+        if item.cache != CACHE_NONE:
+            with self._lock:
+                self._cache[key] = new_entry
+        self._error_logged.discard(key)
+        return self._entry_value(new_entry, mode)
+
+    def _entry_value(self, entry: CacheEntry, mode: str) -> str | Markup:
+        """Return the preformatted cached value for the requested mode."""
+        if mode == "raw":
+            return entry.raw_text
+        if mode == "markup":
+            return entry.markup
+        if mode == "url":
+            return entry.url_markup
+        return entry.value
+
+    def _entry_fresh(self, item: InjectionItem, entry: CacheEntry) -> bool:
+        """Check cache freshness without holding the registry lock."""
         if item.cache == CACHE_PERMANENT:
-            if entry is not None:
-                return entry.raw
-
-            raw = self._read_source_locked(item)
-            self._cache[item.key] = CacheEntry(raw=raw)
-            return raw
-
+            return True
+        if item.cache == CACHE_NONE:
+            return False
         if item.cache == CACHE_MTIME:
+            interval = float(item.options.get("mtime_interval", 1.0))
+            now = time.time()
+            if interval > 0 and entry.checked_at and now - entry.checked_at < interval:
+                return True
             stat = self._stat_file_locked(item)
+            if entry.mtime_ns == stat.st_mtime_ns and entry.size == stat.st_size:
+                entry.checked_at = now
+                return True
+            return False
+        return False
 
-            if (
-                entry is not None
-                and entry.mtime_ns == stat.st_mtime_ns
-                and entry.size == stat.st_size
-            ):
-                return entry.raw
+    def _build_entry(self, item: InjectionItem) -> CacheEntry:
+        """Read source once and precompute all output representations."""
+        # Stat before read: if the file changes during read, the next stat
+        # differs and forces a re-read, avoiding stale cached content.
+        stat = self._stat_file_locked(item) if item.cache == CACHE_MTIME else None
+        raw = self._read_source(item)
+        value = self._format_output(item, raw)
+        raw_text = "" if raw is None else str(raw)
+        markup = value if isinstance(value, Markup) else Markup(value)
+        url_markup = Markup(escape(raw_text))
+        return CacheEntry(
+            raw=raw,
+            value=value,
+            markup=markup,
+            raw_text=raw_text,
+            url_markup=url_markup,
+            mtime_ns=stat.st_mtime_ns if stat is not None else None,
+            size=stat.st_size if stat is not None else None,
+            checked_at=time.time(),
+        )
 
-            raw = self._read_source_locked(item)
+    def _resolve_error(
+        self,
+        item: InjectionItem,
+        key: str,
+        entry: CacheEntry | None,
+        exc: Exception,
+        *,
+        mode: str,
+    ) -> str | Markup:
+        """Fail soft: log once, serve bounded stale cache, otherwise fallback."""
+        if self._note_once(self._error_logged, key):
+            self._log("warning", "Injection resolve failed: key=%s error=%s", key, exc)
+        if entry is not None:
+            now = time.time()
+            if entry.stale_since is None:
+                entry.stale_since = now
+            try:
+                stale_ttl = float(item.options.get("stale_ttl", 300.0))
+            except Exception:
+                stale_ttl = 300.0
+            if stale_ttl < 0 or now - entry.stale_since <= stale_ttl:
+                return self._entry_value(entry, mode)
+        if mode == "raw":
+            return self._fallback_raw(item)
+        if mode == "url":
+            return Markup(escape(self._fallback_raw(item)))
+        fallback = self._format_fallback(item)
+        if mode == "markup":
+            return fallback if isinstance(fallback, Markup) else Markup(fallback)
+        return fallback
 
-            self._cache[item.key] = CacheEntry(
-                raw=raw,
-                mtime_ns=stat.st_mtime_ns,
-                size=stat.st_size,
-            )
-
-            return raw
-
-        return self._read_source_locked(item)
-
-    def _read_source_locked(self, item: InjectionItem) -> Any:
-        """Read raw content from the registered source."""
+    def _read_source(self, item: InjectionItem) -> Any:
+        """Read raw content from the registered source without registry lock."""
         if item.kind == KIND_INLINE:
             return item.content
 
@@ -650,6 +666,18 @@ class InjectionRegistry:
     # ------------------------------------------------------------------
     # Logging
     # ------------------------------------------------------------------
+
+    def _note_once(self, bucket: set[str], key: str) -> bool:
+        """Return True once per key; evict arbitrary entries when bounded."""
+        if key in bucket:
+            return False
+        if len(bucket) >= self._log_cache_max:
+            try:
+                bucket.pop()
+            except KeyError:
+                pass
+        bucket.add(key)
+        return True
 
     def _log(self, level: str, message: str, *args: Any) -> None:
         """Best-effort logging without depending on a specific logger API."""
