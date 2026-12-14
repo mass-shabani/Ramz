@@ -27,6 +27,7 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import os
 import re
 import threading
 import time
@@ -74,6 +75,18 @@ SUPPORTED_CACHES = {
     CACHE_MTIME,
     CACHE_NONE,
 }
+
+# Option keys masked by info() so introspection cannot leak credentials.
+REDACTED_OPTION_KEYS = frozenset({
+    "secret",
+    "token",
+    "password",
+    "api_key",
+    "apikey",
+    "authorization",
+    "credential",
+    "private_key",
+})
 
 
 @dataclass
@@ -140,6 +153,11 @@ class InjectionRegistry:
             except Exception:
                 self._log("warning", "Injection allowed_root ignored: %r", root)
         self._allowed_roots: tuple[Path, ...] = tuple(roots)
+        if not self._allowed_roots:
+            self._log(
+                "warning",
+                "InjectionRegistry has no allowed_roots; file paths are unrestricted.",
+            )
 
     # ------------------------------------------------------------------
     # Registration
@@ -165,16 +183,24 @@ class InjectionRegistry:
 
         Args:
             key: Dot-namespaced injection key, e.g. "icon.coins".
-            kind: Source kind. Currently "inline" or "file".
+            kind: Source kind: inline, file, fragment, data_uri.
             content: Literal content for inline items.
-            path: File path for file items. Absolute paths are recommended.
+            path: File path for file-based items. Absolute paths recommended.
             output: Output mode: markup, text, attr, json, url.
-            cache: Cache policy. Defaults to permanent for inline and mtime for file.
+                Defaults to url for data_uri and markup otherwise.
+            cache: Cache policy. Defaults to permanent for inline and mtime
+                for file-based items.
             module_name: Owning module name, used for cleanup/debugging.
             tags: Optional tags for grouping/filtering.
             form_id: Optional future access-control hook. Unused in MVP.
-            fallback: Render-ready fallback raw value on resolve failure.
-            **options: Extra provider options reserved for future kinds.
+            fallback: Fallback raw value on resolve failure. For json output
+                it must be valid JSON; an empty fallback yields null.
+            **options: Provider options. Supported:
+                encoding (file/fragment), start/end (fragment), mime (data_uri),
+                mtime_interval (seconds between mtime checks, default 1.0;
+                zero or negative checks on every call),
+                stale_ttl (seconds to serve stale cache on error, default 300;
+                negative means unlimited).
 
         Returns:
             self, to allow fluent registration.
@@ -253,6 +279,15 @@ class InjectionRegistry:
                 if not isinstance(mime, str) or not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", mime.strip()):
                     raise ValueError(f"Data URI injection '{key}' mime must be a valid type/subtype token.")
                 options["mime"] = mime.strip()
+
+        for opt_name in ("mtime_interval", "stale_ttl"):
+            if opt_name in options:
+                try:
+                    options[opt_name] = float(options[opt_name])
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        f"Injection '{key}' option '{opt_name}' must be a number."
+                    ) from None
 
         if resolved_path is not None and not self._is_path_allowed(resolved_path):
             raise ValueError(
@@ -364,6 +399,15 @@ class InjectionRegistry:
         """
         return self._resolve(key, params, mode="url")
 
+    def _safe_options(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Copy options for introspection, masking credential-like keys."""
+        return {
+            name: (
+                "<redacted>" if name.lower() in REDACTED_OPTION_KEYS else value
+            )
+            for name, value in options.items()
+        }
+
     def info(self) -> dict[str, dict[str, Any]]:
         """Return registry metadata without exposing raw content."""
         with self._lock:
@@ -383,7 +427,7 @@ class InjectionRegistry:
                     "path": str(item.path) if item.path is not None else None,
                     "cached": entry is not None,
                     "resolved_at": entry.resolved_at if entry is not None else None,
-                    "options": dict(item.options),
+                    "options": self._safe_options(item.options),
                 }
 
             return result
@@ -409,7 +453,7 @@ class InjectionRegistry:
         if item is None:
             if self._note_once(self._missing_logged, key):
                 self._log("warning", "Injection key not registered: %s", key)
-            return ""
+            return Markup("") if mode in ("markup", "url") else ""
 
         entry = self._cache.get(key)
         if entry is not None and item.cache == CACHE_PERMANENT:
@@ -590,8 +634,12 @@ class InjectionRegistry:
 
         return False
 
-    def _stat_file_locked(self, item: InjectionItem) -> Any:
-        """Stat file for mtime cache validation."""
+    def _stat_file_locked(self, item: InjectionItem) -> os.stat_result:
+        """
+        Stat file for mtime cache validation.
+
+        The _locked suffix is historical; no registry lock is held here.
+        """
         if item.path is None:
             raise ValueError(f"File injection '{item.key}' has no path.")
 
