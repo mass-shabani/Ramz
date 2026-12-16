@@ -327,6 +327,28 @@ class InjectionRegistry:
 
         return self
 
+    def add_root(self, path: str | Path) -> bool:
+        """
+        Add an allowed root for file-based injections at runtime.
+
+        Massir module groups define their own paths, so modules may live
+        anywhere. A module that needs file-based injection registers its
+        own directory here instead of relying on a fixed project layout.
+        """
+        try:
+            root = Path(path).expanduser().resolve()
+        except Exception:
+            self._log("warning", "Injection add_root ignored: %r", path)
+            return False
+
+        with self._lock:
+            if root in self._allowed_roots:
+                return False
+            self._allowed_roots = self._allowed_roots + (root,)
+
+        self._log("info", "Injection allowed_root added: %s", root)
+        return True
+
     def unregister(self, key: str) -> bool:
         """Remove a registered item and its cache entry."""
         with self._lock:

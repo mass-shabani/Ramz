@@ -29,9 +29,19 @@ class TemplateServiceModule(IModule):
         template_manager = TemplateManager(templates_dir=templates_dir, logger=logger)
         menu_manager = MenuManager(logger)
         asset_service = AssetService(logger)
+        app_root = getattr(context, "app_dir", "") or ""
+        inject_roots = [module_dir]
+        if app_root:
+            inject_roots.append(Path(app_root).resolve() / "assets")
+        else:
+            if logger:
+                logger.log(
+                    "context.app_dir unavailable; root assets/ NOT allowed",
+                    level="WARNING", tag="template",
+                )
         inject_service = InjectionRegistry(
             logger=logger,
-            allowed_roots=[module_dir.parent],
+            allowed_roots=inject_roots,
         )
         template_manager.set_injection_registry(inject_service)
         
@@ -70,6 +80,29 @@ class TemplateServiceModule(IModule):
                             logger.log(f"Error mounting static for module '{module_name}': {e}", level="ERROR", tag="template")
                 
                 template_manager.register_module_static_directory = register_module_static_directory
+
+                # Root-level assets/ — public attachments outside module trees.
+                # Distinct prefix from /static, so it mounts immediately.
+                if app_root:
+                    assets_dir = Path(app_root).resolve() / "assets"
+                    if assets_dir.is_dir():
+                        try:
+                            http_api.app.mount(
+                                "/assets",
+                                http_api.StaticFiles(directory=str(assets_dir)),
+                                name="root_assets",
+                            )
+                            if logger:
+                                logger.log(
+                                    f"Root assets mounted at /assets ({assets_dir})",
+                                    tag="template",
+                                )
+                        except Exception as e:
+                            if logger:
+                                logger.log(
+                                    f"Error mounting /assets: {e}",
+                                    level="ERROR", tag="template",
+                                )
 
                 # Defer mounting the catch-all /static until after all modules have started.
                 # In Starlette/FastAPI, mounts are checked in registration order and the
