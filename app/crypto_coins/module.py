@@ -377,16 +377,41 @@ class CryptoCoinsModule(IModule):
                     Path(app_root).resolve() / "assets" / "coin_logos"
                 )
                 if logos_dir.is_dir():
+                    # 256KB cap: with lazy loading only visible rows
+                    # fetch, so one large logo (CRV ~204KB) costs less
+                    # than losing the icon of a top-traded coin.
+                    size_cap = 262144
+                    # Deterministic tie-break for tickers shipped under
+                    # two filenames. Without it, resolution depends on
+                    # alphabetical order and silently changes whenever a
+                    # file is added. Unlisted duplicates keep the first.
+                    prefer = {
+                        "MATIC": "MATIC-polygon.svg",
+                        "STX": "STX-stacks.svg",
+                        "EGLD": "EGLD-multiversx-egld.svg",
+                        "NOIA": "NOIA-syntropy.svg",
+                        "MLN": "MLN-enzyme.svg",
+                        "LEND": "LEND-aave.svg",
+                        "DAI": "DAI-dai.svg",
+                        "OMG": "OMG-omisego.svg",
+                    }
                     skipped = 0
+                    dupes = 0
                     for svg in sorted(logos_dir.glob("*.svg")):
                         ticker = svg.stem.split("-", 1)[0].strip().upper()
                         if not ticker:
                             continue
                         try:
-                            if svg.stat().st_size > 65536:
+                            if svg.stat().st_size > size_cap:
                                 skipped += 1
                                 continue
                         except OSError:
+                            continue
+                        if (
+                            ticker in logo_index
+                            and prefer.get(ticker) != svg.name
+                        ):
+                            dupes += 1
                             continue
                         url = f"/assets/coin_logos/{svg.name}"
                         logo_index[ticker] = url
@@ -396,7 +421,8 @@ class CryptoCoinsModule(IModule):
                     if logger:
                         logger.log(
                             f"coin logo index built: {len(logo_index)} "
-                            f"logos ({skipped} oversized skipped)",
+                            f"logos ({skipped} oversized, {dupes} duplicate "
+                            f"filenames skipped)",
                             tag="crypto_coins",
                         )
                 else:
