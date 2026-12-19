@@ -49,6 +49,41 @@ class TemplateServiceModule(IModule):
         context.services.set("menu_manager", menu_manager)
         context.services.set("asset_service", asset_service)
         context.services.set("inject_service", inject_service)
+
+        # TASK 80.5a — shared icon library (server-side inline injection).
+        # These SVGs are read from disk and inlined into HTML; the browser
+        # never requests them, so no static mount is required. They live
+        # under module_dir, which is already an allowed root.
+        icons_dir = module_dir / "static" / "assets" / "icons"
+        shared_icons = (
+            ("icon.check-bold", "check-bold.svg"),
+            ("icon.lock", "lock.svg"),
+            ("icon.check", "check.svg"),
+            ("icon.shield", "shield.svg"),
+            ("icon.user", "user.svg"),
+            ("icon.star", "star.svg"),
+        )
+        for icon_key, icon_file in shared_icons:
+            try:
+                inject_service.register(
+                    icon_key,
+                    "file",
+                    path=icons_dir / icon_file,
+                    output="markup",
+                    module_name="template_service",
+                    tags=("icon", "svg", "shared"),
+                )
+            except Exception as exc:
+                if logger:
+                    logger.log(
+                        f"shared icon registration failed: {icon_key}: {exc}",
+                        level="WARNING", tag="template",
+                    )
+        if logger:
+            logger.log(
+                f"shared icon library registered ({len(shared_icons)} icons)",
+                tag="template",
+            )
         
         if not http_api:
             if logger:
