@@ -6,10 +6,7 @@
 <!-- Welcome card -->
 <ramz-card title="Welcome to Admin Panel" subtitle="Administrative tools for Ramz">
   <div slot="icon" class="card-icon icon-soft--indigo">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>
-    </svg>
+    {{ inject('icon.shield') }}
   </div>
   <p style="color: var(--text-dim); font-size: 14px; line-height: 1.7; margin: 0;">
     Welcome back, <strong>{{ profile.full_name }}</strong>.
@@ -21,11 +18,7 @@
 <section class="stats" style="margin-top: 20px;">
   <ramz-card card-class="stat">
     <div slot="icon" class="card-icon icon-soft--indigo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="8" r="3.6"/>
-        <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
-      </svg>
+      {{ inject('icon.user') }}
     </div>
     <div class="stat-value" data-overview-stat="users">—</div>
     <div slot="footer" class="trend" style="color: var(--muted); font-weight: 500;">
@@ -35,11 +28,7 @@
 
   <ramz-card card-class="stat">
     <div slot="icon" class="card-icon icon-soft--green">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-        <path d="M14 2v6h6"/>
-      </svg>
+      {{ inject('admin.icon.file') }}
     </div>
     <div class="stat-value" data-overview-stat="forms">—</div>
     <div slot="footer" class="trend" style="color: var(--muted); font-weight: 500;">
@@ -49,11 +38,7 @@
 
   <ramz-card card-class="stat">
     <div slot="icon" class="card-icon icon-soft--violet">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="4" y="10" width="16" height="11" rx="3"/>
-        <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-      </svg>
+      {{ inject('icon.lock') }}
     </div>
     <div class="stat-value" data-overview-stat="grants">—</div>
     <div slot="footer" class="trend" style="color: var(--muted); font-weight: 500;">
@@ -63,10 +48,7 @@
 
   <ramz-card card-class="stat">
     <div slot="icon" class="card-icon icon-soft--amber">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>
-      </svg>
+      {{ inject('icon.shield') }}
     </div>
     <div class="stat-value" data-overview-stat="roles">—</div>
     <div slot="footer" class="trend" style="color: var(--muted); font-weight: 500;">
@@ -79,11 +61,7 @@
 <ramz-card title="Recent Users" subtitle="Newest registrations visible to you"
            style="margin-top: 20px;">
   <div slot="icon" class="card-icon icon-soft--sky">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="8" r="3.6"/>
-      <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
-    </svg>
+    {{ inject('icon.user') }}
   </div>
   <ramz-table id="overviewRecentUsers"
               empty-text="No users visible to you, or no recent registrations."></ramz-table>
