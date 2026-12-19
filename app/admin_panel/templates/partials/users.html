@@ -6,11 +6,7 @@
 {% if not permissions.users %}
   <ramz-card title="Access Denied" subtitle="Insufficient permissions">
     <div slot="icon" class="card-icon icon-soft--rose">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="4" y="10" width="16" height="11" rx="3"/>
-        <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-      </svg>
+      {{ inject('icon.lock') }}
     </div>
     <p style="color: var(--text-dim); font-size: 14px; line-height: 1.7; margin: 0;">
       You do not have permission to manage users. This section requires the
@@ -30,23 +26,13 @@
              style="width: 100%;">
     </div>
     <button type="button" class="btn-primary" id="usersSearchBtn" disabled>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.2" stroke-linecap="round">
-        <circle cx="11" cy="11" r="7"/>
-        <path d="m20 20-3.2-3.2"/>
-      </svg>
+      {{ inject('admin.icon.search') }}
       Search
     </button>
     <button type="button" class="btn-ghost" id="usersResetBtn"
             title="Reset search" aria-label="Reset search"
             style="width: 42px; justify-content: center; padding: 7px;">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-        <path d="M3 3v5h5"/>
-        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-        <path d="M16 16h5v5"/>
-      </svg>
+      {{ inject('admin.icon.sync') }}
     </button>
   </div>
 </div>

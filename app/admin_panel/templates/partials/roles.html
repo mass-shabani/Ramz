@@ -6,11 +6,7 @@
 {% if not permissions.roles %}
   <ramz-card title="Access Denied" subtitle="Insufficient permissions">
     <div slot="icon" class="card-icon icon-soft--rose">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="4" y="10" width="16" height="11" rx="3"/>
-        <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-      </svg>
+      {{ inject('icon.lock') }}
     </div>
     <p style="color: var(--text-dim); font-size: 14px; line-height: 1.7; margin: 0;">
       You do not have permission to view roles. This section requires the
@@ -22,10 +18,7 @@
 <ramz-card title="Roles" subtitle="All roles in the system">
   {% if permissions.roles_action_create %}
   <button slot="header-actions" type="button" class="btn-primary" id="rolesCreateBtn">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="2.2" stroke-linecap="round">
-      <path d="M12 5v14M5 12h14"/>
-    </svg>
+    {{ inject('icon.plus') }}
     Create Role
   </button>
   {% endif %}
