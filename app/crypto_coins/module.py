@@ -70,6 +70,8 @@ class CryptoCoinsModule(IModule):
         http_api          = context.services.get("http_api")
         template_service  = context.services.get("template_service")
         component_service = context.services.get("component_service")
+        asset_service     = context.services.get("asset_service")
+        inject_service    = context.services.get("inject_service")
 
         if not market_service:
             if logger:
@@ -244,6 +246,30 @@ class CryptoCoinsModule(IModule):
                     '</svg>'
                 )
 
+                # TASK 80.4 — first real inject_service consumer.
+                # The SVG is defined once under a key so any other
+                # consumer reuses it instead of copying the literal.
+                if inject_service:
+                    try:
+                        inject_service.register(
+                            "icon.coin_settings",
+                            "inline",
+                            content=settings_icon,
+                            output="markup",
+                            module_name="crypto_coins",
+                            tags=("icon", "svg"),
+                        )
+                        settings_icon = inject_service.get(
+                            "icon.coin_settings"
+                        )
+                    except Exception as exc:
+                        if logger:
+                            logger.log(
+                                f"icon.coin_settings registration "
+                                f"failed: {exc}",
+                                level="WARNING", tag="crypto_coins",
+                            )
+
                 # TASK 79.7.4b: Coin Settings moved from the panel
                 # sidebar to the account settings page (group
                 # "Crypto Settings"). The URL uses the
@@ -337,10 +363,60 @@ class CryptoCoinsModule(IModule):
                         level="WARNING", tag="crypto_coins",
                     )
 
+        # --- 3c. Local coin logo index (TASK 80.4) -------------
+        # assets/coin_logos holds self-hosted SVG logos named
+        # TICKER-name.svg. Registering them in asset_service replaces
+        # the remote CoinGecko image URLs with local, cacheable ones.
+        # Files over 64KB are skipped so one oversized SVG cannot
+        # dominate a page; those coins fall back to initials.
+        logo_index = {}
+        app_root = getattr(context, "app_dir", "") or ""
+        if asset_service and app_root:
+            try:
+                logos_dir = (
+                    Path(app_root).resolve() / "assets" / "coin_logos"
+                )
+                if logos_dir.is_dir():
+                    skipped = 0
+                    for svg in sorted(logos_dir.glob("*.svg")):
+                        ticker = svg.stem.split("-", 1)[0].strip().upper()
+                        if not ticker:
+                            continue
+                        try:
+                            if svg.stat().st_size > 65536:
+                                skipped += 1
+                                continue
+                        except OSError:
+                            continue
+                        url = f"/assets/coin_logos/{svg.name}"
+                        logo_index[ticker] = url
+                        asset_service.register_asset(
+                            f"coin.logo.{ticker}", url
+                        )
+                    if logger:
+                        logger.log(
+                            f"coin logo index built: {len(logo_index)} "
+                            f"logos ({skipped} oversized skipped)",
+                            tag="crypto_coins",
+                        )
+                else:
+                    if logger:
+                        logger.log(
+                            f"coin logos dir missing: {logos_dir}",
+                            level="WARNING", tag="crypto_coins",
+                        )
+            except Exception as exc:
+                if logger:
+                    logger.log(
+                        f"coin logo index failed: {exc}",
+                        level="WARNING", tag="crypto_coins",
+                    )
+
         # --- 4. Register routes -------------------------------
         if http_api:
             try:
-                from .routes import register_routes
+                from .routes import register_routes, set_logo_index
+                set_logo_index(logo_index)
                 register_routes(
                     http_api=http_api,
                     coins_service=self._service,

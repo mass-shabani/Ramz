@@ -457,6 +457,30 @@ def _format_provider_cell(price, change, quote: str) -> str:
     )
 
 
+# ------------------------------------------------------------------
+# TASK 80.4 — Local coin logo index
+#
+# Populated once at module start from assets/coin_logos through
+# asset_service. The serializers below are module-level helpers
+# without service access, so the map is bridged here instead of
+# threading a new parameter through every call site.
+# ------------------------------------------------------------------
+_LOGO_INDEX: dict = {}
+
+
+def set_logo_index(index: dict) -> None:
+    """Install the canonical→URL map built by the module at start."""
+    global _LOGO_INDEX
+    _LOGO_INDEX = dict(index or {})
+
+
+def _logo_url(canonical: str) -> str:
+    """Local logo URL for a canonical, or "" when unavailable."""
+    if not canonical:
+        return ""
+    return _LOGO_INDEX.get(canonical.upper(), "")
+
+
 def _format_coin_cell(
     icon_url, initials: str, name: str, canonical: str
 ) -> str:
@@ -783,7 +807,7 @@ def _serialize_coin_row(
     return {
         "_favorite":   fav_html,
         "_coin":       _format_coin_cell(
-            coin.icon_url, initials, name, canonical
+            _logo_url(canonical), initials, name, canonical
         ),
         "_nobitex":    _format_provider_cell(
             nobitex_price, nobitex_change, nobitex_quote or "USDT"
@@ -910,9 +934,10 @@ def _serialize_coin_detail(
         f'color:{fav_color};transition:color 120ms;">{fav_icon}</button>'
     )
 
-    if coin.icon_url:
+    logo_url = _logo_url(coin.canonical or "")
+    if logo_url:
         icon_html = (
-            f'<img src="{_html_escape(coin.icon_url)}" alt="" '
+            f'<img src="{_html_escape(logo_url)}" alt="" '
             f'loading="lazy" '
             f'style="width:36px;height:36px;border-radius:50%;'
             f'object-fit:cover;" />'
@@ -1026,7 +1051,7 @@ def _serialize_picker_coin(coin) -> dict:
     return {
         "canonical": canonical,
         "name":      name,
-        "icon_url":  coin.icon_url or "",
+        "icon_url":  _logo_url(canonical),
         "initials":  initials,
     }
 

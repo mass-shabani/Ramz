@@ -1,6 +1,6 @@
 {
   "name": "crypto_coins",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "enabled": true,
   "entrypoint": "CryptoCoinsModule",
   "description": "Crypto coins page module. Provides a coin list UI (partial injected into user_panel sidebar), a dashboard widget (top-coins summary), per-user coin settings (favorites, display currency), and a CoinsService wrapping crypto_market_service for JSON APIs.",
@@ -11,7 +11,9 @@
     "template_service",
     "component_service",
     "app_db_service",
-    "crypto_market_service"
+    "crypto_market_service",
+    "asset_service",
+    "inject_service"
   ],
   "provides": [
     "crypto_coins_service"
