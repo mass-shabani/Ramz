@@ -31,6 +31,7 @@ class AdminPanelModule(IModule):
         db_service        = context.services.get("app_db_service")
         message_service   = context.services.get("message_service")
         component_service = context.services.get("component_service")
+        inject_service    = context.services.get("inject_service")
 
         if logger:
             logger.log("Admin Panel module starting…", tag="admin")
@@ -73,6 +74,42 @@ class AdminPanelModule(IModule):
         template_service.register_template_directory(
             templates_dir, "admin_panel"
         )
+
+        # ------------------------------------------------------------
+        # Module-owned icons (TASK 80.5c) — server-side inline injection
+        # ------------------------------------------------------------
+        # Files are read from disk and inlined; no static mount needed.
+        # add_root() is required because this module lives outside the
+        # roots template_service seeds (its own dir + <app_dir>/assets).
+        if inject_service:
+            try:
+                module_dir = Path(__file__).parent.resolve()
+                inject_service.add_root(module_dir)
+                icons_dir = module_dir / "static" / "assets" / "icons"
+                for icon_key, icon_file in (
+                    ("admin.icon.file", "file.svg"),
+                    ("admin.icon.search", "search.svg"),
+                    ("admin.icon.sync", "sync.svg"),
+                ):
+                    inject_service.register(
+                        icon_key,
+                        "file",
+                        path=icons_dir / icon_file,
+                        output="markup",
+                        module_name="admin_panel",
+                        tags=("icon", "svg", "admin"),
+                    )
+                if logger:
+                    logger.log(
+                        "admin_panel icons registered (3 module-owned)",
+                        tag="admin",
+                    )
+            except Exception as exc:
+                if logger:
+                    logger.log(
+                        f"admin_panel icon registration failed: {exc}",
+                        level="WARNING", tag="admin",
+                    )
 
         # ------------------------------------------------------------
         # Components (only what this module uses)

@@ -73,6 +73,7 @@ class TemplateServiceModule(IModule):
             ("icon.arrow-left-16", "arrow-left-16.svg"),
             ("icon.dollar", "dollar.svg"),
             ("icon.gear", "gear.svg"),
+            ("icon.grid", "grid.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:
