@@ -194,6 +194,9 @@ class AdminPanelModule(IModule):
         # Routes
         # ------------------------------------------------------------
         try:
+            from .routes import set_inject_service
+            if inject_service:
+                set_inject_service(inject_service)
             register_routes(
                 http_api=http_api,
                 template_service=template_service,

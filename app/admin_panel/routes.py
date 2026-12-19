@@ -9,6 +9,21 @@ injected into the template context under "ui_extensions".
 """
 from typing import Any
 
+# ------------------------------------------------------------------
+# TASK 80.5j — Inject service bridge for module-level functions
+# ------------------------------------------------------------------
+_inject_svc: Any = None
+
+def set_inject_service(svc: Any) -> None:
+    global _inject_svc
+    _inject_svc = svc
+
+def _icon(key: str) -> str:
+    """Return the SVG string for a registered icon key, or empty string."""
+    if _inject_svc is not None:
+        return str(_inject_svc.get(key))
+    return ""
+
 
 def register_routes(
     http_api: Any,
@@ -476,11 +491,7 @@ def register_routes(
             actions.append({
                 "action": "edit-form",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M12 20h9"/>'
-                    '<path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4z"/>'
-                    '</svg>'
+                    _icon("admin.icon.pencil")
                 ),
                 "title": "Edit",
                 "data": {"form-id": form_id},
@@ -491,12 +502,7 @@ def register_routes(
                 actions.append({
                     "action": "delete-form",
                     "icon": (
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                        '<path d="M3 6h18"/>'
-                        '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
-                        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
-                        '</svg>'
+                        _icon("admin.icon.trash")
                     ),
                     "title": "Cannot delete (has grants)",
                     "variant": "danger",
@@ -506,12 +512,7 @@ def register_routes(
                 actions.append({
                     "action": "delete-form",
                     "icon": (
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                        '<path d="M3 6h18"/>'
-                        '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
-                        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
-                        '</svg>'
+                        _icon("admin.icon.trash")
                     ),
                     "title": "Delete",
                     "variant": "danger",
@@ -522,7 +523,7 @@ def register_routes(
             if locked:
                 actions.append({
                     "action": "toggle-form-lock",
-                    "icon": ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'),
+                    "icon": (_icon("admin.icon.lock-bold")),
                     "title": "Unlock form",
                     "variant": "warning",
                     "data": {"form-id": form_id, "locked": "1"},
@@ -530,7 +531,7 @@ def register_routes(
             else:
                 actions.append({
                     "action": "toggle-form-lock",
-                    "icon": ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>'),
+                    "icon": (_icon("admin.icon.lock-open")),
                     "title": "Lock form",
                     "variant": "",
                     "data": {"form-id": form_id, "locked": "0"},
@@ -539,7 +540,7 @@ def register_routes(
         # Eye icon — always visible
         actions.append({
             "action": "view-form-grants",
-            "icon": ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>'),
+            "icon": (_icon("admin.icon.eye")),
             "title": "View grants",
             "data": {"form-id": form_id},
         })
@@ -566,10 +567,7 @@ def register_routes(
             actions.append({
                 "action": "change-role",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>'
-                    '</svg>'
+                    _icon("icon.shield-bold")
                 ),
                 "title": "Change role",
                 "variant": "",
@@ -580,11 +578,7 @@ def register_routes(
             actions.append({
                 "action": "toggle-user",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>'
-                    '<line x1="12" y1="2" x2="12" y2="12"/>'
-                    '</svg>'
+                    _icon("admin.icon.power")
                 ),
                 "title": "Disable" if u.enabled else "Enable",
                 "variant": "danger" if u.enabled else "",
@@ -598,10 +592,7 @@ def register_routes(
             actions.append({
                 "action": "reset-password",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>'
-                    '</svg>'
+                    _icon("admin.icon.wrench")
                 ),
                 "title": "Reset password",
                 "variant": "",
@@ -1203,12 +1194,7 @@ def register_routes(
         ]
 
         LOCK_SVG = (
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
-            'style="width:16px;height:16px;color:#fbbf24;vertical-align:middle;width:stretch">'
-            '<rect x="4" y="10" width="16" height="11" rx="3"/>'
-            '<path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
-            '</svg>'
+            _icon("admin.icon.lock-gold")
         )
         row_data = []
         for row in rows:
@@ -1645,11 +1631,7 @@ def register_routes(
             return [{
                 "action": "",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<rect x="4" y="10" width="16" height="11" rx="3"/>'
-                    '<path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
-                    '</svg>'
+                    _icon("admin.icon.lock-bold")
                 ),
                 "title": "Locked — grants cannot be modified",
                 "variant": "warning",
@@ -1663,11 +1645,7 @@ def register_routes(
             actions.append({
                 "action": "edit-grant",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M12 20h9"/>'
-                    '<path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4z"/>'
-                    '</svg>'
+                    _icon("admin.icon.pencil")
                 ),
                 "title": "Change condition",
                 "data": {
@@ -1680,12 +1658,7 @@ def register_routes(
             actions.append({
                 "action": "delete-grant",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M3 6h18"/>'
-                    '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
-                    '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
-                    '</svg>'
+                    _icon("admin.icon.trash")
                 ),
                 "title": "Delete grant",
                 "variant": "danger",
@@ -2274,11 +2247,7 @@ def register_routes(
             actions.append({
                 "action": "edit-role",
                 "icon": (
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                    '<path d="M12 20h9"/>'
-                    '<path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4z"/>'
-                    '</svg>'
+                    _icon("admin.icon.pencil")
                 ),
                 "title": "Edit",
                 "data": {"role-id": role_id},
@@ -2289,12 +2258,7 @@ def register_routes(
                 actions.append({
                     "action": "delete-role",
                     "icon": (
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                        '<path d="M3 6h18"/>'
-                        '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
-                        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
-                        '</svg>'
+                        _icon("admin.icon.trash")
                     ),
                     "title": "Cannot delete (has grants)",
                     "variant": "danger",
@@ -2304,12 +2268,7 @@ def register_routes(
                 actions.append({
                     "action": "delete-role",
                     "icon": (
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                        '<path d="M3 6h18"/>'
-                        '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
-                        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
-                        '</svg>'
+                        _icon("admin.icon.trash")
                     ),
                     "title": "Delete",
                     "variant": "danger",
@@ -2321,11 +2280,7 @@ def register_routes(
                 actions.append({
                     "action": "toggle-role-lock",
                     "icon": (
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                        '<rect x="4" y="10" width="16" height="11" rx="3"/>'
-                        '<path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
-                        '</svg>'
+                        _icon("admin.icon.lock-bold")
                     ),
                     "title": "Unlock role",
                     "variant": "warning",
@@ -2335,11 +2290,7 @@ def register_routes(
                 actions.append({
                     "action": "toggle-role-lock",
                     "icon": (
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                        '<rect x="4" y="10" width="16" height="11" rx="3"/>'
-                        '<path d="M8 10V7a4 4 0 0 1 7.5-2"/>'
-                        '</svg>'
+                        _icon("admin.icon.lock-open")
                     ),
                     "title": "Lock role",
                     "variant": "",
@@ -2350,11 +2301,7 @@ def register_routes(
         actions.append({
             "action": "view-grants",
             "icon": (
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-                'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>'
-                '<circle cx="12" cy="12" r="3"/>'
-                '</svg>'
+                _icon("admin.icon.eye")
             ),
             "title": "View grants",
             "data": {"role-id": role_id},
@@ -2452,12 +2399,7 @@ def register_routes(
         ]
 
         LOCK_SVG = (
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
-            'style="width:16px;height:16px;color:#fbbf24;vertical-align:middle;width:stretch">'
-            '<rect x="4" y="10" width="16" height="11" rx="3"/>'
-            '<path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
-            '</svg>'
+            _icon("admin.icon.lock-gold")
         )
         row_data = []
         for row in rows:
