@@ -32,6 +32,7 @@ class UserPanelModule(IModule):
         asset_service     = context.services.get("asset_service")
         message_service   = context.services.get("message_service")
         component_service = context.services.get("component_service")
+        inject_service    = context.services.get("inject_service")
 
         if logger:
             logger.log("UserPanel module starting…", tag="panel")
@@ -109,14 +110,7 @@ class UserPanelModule(IModule):
                         "title": "Back to Panel",
                         "aria_label": "Back to Panel",
                         "icon": (
-                            '<svg viewBox="0 0 24 24" fill="none" '
-                            'stroke="currentColor" stroke-width="1.9" '
-                            'stroke-linecap="round" stroke-linejoin="round">'
-                            '<rect x="3" y="3" width="7" height="9" rx="2"/>'
-                            '<rect x="14" y="3" width="7" height="5" rx="2"/>'
-                            '<rect x="14" y="12" width="7" height="9" rx="2"/>'
-                            '<rect x="3" y="16" width="7" height="5" rx="2"/>'
-                            '</svg>'
+                            str(inject_service.get("icon.grid")) if inject_service else ""
                         ),
                         "hide_on_path": "/panel",
                         "order": 100,

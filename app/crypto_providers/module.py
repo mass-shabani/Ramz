@@ -99,6 +99,7 @@ class CryptoProvidersModule(IModule):
         db_service     = context.services.get("app_db_service")
         config         = context.services.get("core_config")
         app_dir        = context.app_dir
+        inject_service = context.services.get("inject_service")
 
         if not encryption_api:
             if logger:
@@ -453,22 +454,7 @@ class CryptoProvidersModule(IModule):
                             "overview"
                         ),
                         "icon": (
-                            '<svg viewBox="0 0 24 24" fill="none" '
-                            'stroke="currentColor" stroke-width="1.9" '
-                            'stroke-linecap="round" '
-                            'stroke-linejoin="round">'
-                            '<circle cx="12" cy="12" r="3"/>'
-                            '<path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1'
-                            'a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 '
-                            '1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.9 '
-                            '19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 '
-                            '0 0 0 4 13.9H4a2 2 0 1 1 0-4h.1A1.6 1.6 0 '
-                            '0 0 5.3 7.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1'
-                            'A1.6 1.6 0 0 0 10.9 4V4a2 2 0 1 1 4 0v.1'
-                            'a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 '
-                            '2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21'
-                            'a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>'
-                            '</svg>'
+                            str(inject_service.get("icon.gear")) if inject_service else ""
                         ),
                         "order": 50,
                     },

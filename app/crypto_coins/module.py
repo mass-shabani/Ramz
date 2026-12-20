@@ -441,8 +441,11 @@ class CryptoCoinsModule(IModule):
         # --- 4. Register routes -------------------------------
         if http_api:
             try:
-                from .routes import register_routes, set_logo_index
+                from .routes import (
+                    register_routes, set_logo_index, set_inject_service
+                )
                 set_logo_index(logo_index)
+                set_inject_service(inject_service)
                 register_routes(
                     http_api=http_api,
                     coins_service=self._service,

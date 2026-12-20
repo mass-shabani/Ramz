@@ -351,23 +351,11 @@ def _format_change_with_icon(value) -> str:
         return ""
     if v > 0:
         color = "#34d399"
-        svg = (
-            '<svg viewBox="0 0 24 24" fill="none" '
-            'stroke="currentColor" stroke-width="2.4" '
-            'stroke-linecap="round" stroke-linejoin="round" '
-            'style="width:10px;height:10px;">'
-            '<path d="m6 15 6-6 6 6"/></svg>'
-        )
+        svg = _icon("icon.chevron-up-10")
         text = f"{v:.2f}%"
     elif v < 0:
         color = "#fb7185"
-        svg = (
-            '<svg viewBox="0 0 24 24" fill="none" '
-            'stroke="currentColor" stroke-width="2.4" '
-            'stroke-linecap="round" stroke-linejoin="round" '
-            'style="width:10px;height:10px;">'
-            '<path d="m6 9 6 6 6-6"/></svg>'
-        )
+        svg = _icon("icon.chevron-down-10")
         text = f"{abs(v):.2f}%"
     else:
         color = "#94a3b8"
@@ -479,6 +467,25 @@ def _logo_url(canonical: str) -> str:
     if not canonical:
         return ""
     return _LOGO_INDEX.get(canonical.upper(), "")
+
+
+# ------------------------------------------------------------------
+# TASK 80.5s — Inject bridge for module-level HTML builders
+# ------------------------------------------------------------------
+_INJECT_SVC: Any = None
+
+
+def set_inject_service(svc: Any) -> None:
+    """Install the InjectionRegistry so module-level helpers can use it."""
+    global _INJECT_SVC
+    _INJECT_SVC = svc
+
+
+def _icon(key: str) -> str:
+    """Registered SVG markup, or "" when the registry is unavailable."""
+    if _INJECT_SVC is None:
+        return ""
+    return str(_INJECT_SVC.get(key))
 
 
 def _format_coin_cell(
