@@ -102,6 +102,11 @@ class TemplateServiceModule(IModule):
             ("icon.chevron-down", "chevron-down.svg"),
             ("icon.chat", "chat.svg"),
             ("icon.upload", "upload.svg"),
+            ("icon.check-10", "check-10.svg"),
+            ("icon.badge-check", "badge-check.svg"),
+            ("icon.badge-check-16", "badge-check-16.svg"),
+            ("icon.trash-lines", "trash-lines.svg"),
+            ("icon.trash-16", "trash-16.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:
