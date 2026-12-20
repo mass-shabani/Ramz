@@ -10,11 +10,7 @@
   <!-- Brand -->
   <a href="{{ home_url }}" class="error-brand">
     <span class="brand-logo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2 3 7v10l9 5 9-5V7z"/>
-        <path d="M12 22V12"/>
-        <path d="m3 7 9 5 9-5"/>
-      </svg>
+            {{ inject('icon.box') }}
     </span>
     <span class="brand-name">Ramz</span>
   </a>
@@ -31,10 +27,7 @@
   <!-- Actions -->
   <div class="error-actions">
     <a href="{{ home_url }}" class="error-btn primary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m3 11 9-8 9 8"/>
-        <path d="M5 10v10h14V10"/>
-      </svg>
+            {{ inject('icon.home') }}
       Back to Home
     </a>
   </div>
