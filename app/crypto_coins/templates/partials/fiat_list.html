@@ -19,27 +19,14 @@
             class="coins-tab"
             data-market="crypto"
             role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round"
-           style="width:14px;height:14px;">
-        <path d="M12 2v20"/>
-        <path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>
-      </svg>
+            {{ inject('icon.dollar-14') }}
       <span>Cryptocurrency</span>
     </button>
     <button type="button"
             class="coins-tab"
             data-market="fiat"
             role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round"
-           style="width:14px;height:14px;">
-        <rect x="2" y="6" width="20" height="12" rx="2"/>
-        <circle cx="12" cy="12" r="2.5"/>
-        <path d="M6 12h.01M18 12h.01"/>
-      </svg>
+            {{ inject('icon.card-coin-14') }}
       <span>Fiat Currency</span>
     </button>
   </div>
@@ -49,13 +36,7 @@
     subtitle="Major fiat exchange rates — coming soon">
 
     <div slot="icon" class="card-icon icon-soft--sky">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round"
-           stroke-linejoin="round">
-        <rect x="2" y="6" width="20" height="12" rx="2"/>
-        <circle cx="12" cy="12" r="2.5"/>
-        <path d="M6 12h.01M18 12h.01"/>
-      </svg>
+            {{ inject('icon.card-coin') }}
     </div>
 
     <p style="margin: 8px 0 0 0; font-size: 13.5px;

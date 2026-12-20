@@ -21,27 +21,14 @@
             class="coins-tab"
             data-market="crypto"
             role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round"
-           style="width:14px;height:14px;">
-        <path d="M12 2v20"/>
-        <path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>
-      </svg>
+            {{ inject('icon.dollar-14') }}
       <span>Cryptocurrency</span>
     </button>
     <button type="button"
             class="coins-tab"
             data-market="fiat"
             role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round"
-           style="width:14px;height:14px;">
-        <rect x="2" y="6" width="20" height="12" rx="2"/>
-        <circle cx="12" cy="12" r="2.5"/>
-        <path d="M6 12h.01M18 12h.01"/>
-      </svg>
+            {{ inject('icon.card-coin-14') }}
       <span>Fiat Currency</span>
     </button>
   </div>
@@ -52,12 +39,7 @@
     subtitle="Live prices from Nobitex and CoinGecko, with spread and reference">
 
     <div slot="icon" class="card-icon icon-soft--amber">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round"
-           stroke-linejoin="round">
-        <path d="M12 2v20"/>
-        <path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>
-      </svg>
+            {{ inject('icon.dollar') }}
     </div>
 
     <button slot="header-actions"
@@ -66,13 +48,7 @@
             id="coinsRefreshBtn"
             style="height: 36px; padding: 0 14px; border-radius: 10px;
                    font-size: 12px;">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"
-           stroke-linejoin="round"
-           style="width: 14px; height: 14px;">
-        <path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.8 1 6.4 2.6"/>
-        <path d="M21 3v6h-6"/>
-      </svg>
+            {{ inject('icon.refresh-14') }}
       Refresh
     </button>
 
@@ -89,25 +65,14 @@
               class="coins-tab"
               data-tab="favorites"
               role="tab">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round"
-             stroke-linejoin="round"
-             style="width:14px;height:14px;">
-          <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-        </svg>
+                {{ inject('icon.star-14') }}
         <span>Favorites</span>
       </button>
       <button type="button"
               class="coins-tab"
               data-tab="all"
               role="tab">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round"
-             stroke-linejoin="round"
-             style="width:14px;height:14px;">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>
-        </svg>
+                {{ inject('icon.globe-14') }}
         <span>All Coins</span>
       </button>
     </div>
