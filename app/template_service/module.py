@@ -75,6 +75,14 @@ class TemplateServiceModule(IModule):
             ("icon.gear", "gear.svg"),
             ("icon.grid", "grid.svg"),
             ("icon.shield-bold", "shield-bold.svg"),
+            ("icon.star-bold", "star-bold.svg"),
+            ("icon.pin-14", "pin-14.svg"),
+            ("icon.info-bold", "info-bold.svg"),
+            ("icon.shield-check", "shield-check.svg"),
+            ("icon.chart-line", "chart-line.svg"),
+            ("icon.calendar", "calendar.svg"),
+            ("icon.target", "target.svg"),
+            ("icon.card", "card.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:
