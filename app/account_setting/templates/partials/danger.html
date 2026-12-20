@@ -1,12 +1,7 @@
 <ramz-card card-class="danger-card">
   <div class="settings-section-head" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
     <span class="settings-section-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 9v4"/>
-        <path d="M12 17h.01"/>
-        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
-      </svg>
+            {{ inject('icon.alert-triangle') }}
     </span>
     <div>
       <div class="settings-section-title">Danger Zone</div>
@@ -25,12 +20,7 @@
   <div class="settings-actions" style="justify-content: flex-start; border-top: none; margin-top: 16px; padding-top: 0;">
     <button class="btn-danger" type="button"
             onclick="alert('Account deletion will be available in a future update.');">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 6h18"/>
-        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-      </svg>
+            {{ inject('icon.trash') }}
       Delete My Account
     </button>
   </div>

@@ -1,12 +1,7 @@
 <ramz-card title="Active Sessions"
            subtitle="Devices currently signed in to your account">
   <div slot="icon" class="card-icon icon-soft--sky">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="2" y="4" width="20" height="14" rx="3"/>
-      <path d="M8 20h8"/>
-      <path d="M12 18v2"/>
-    </svg>
+        {{ inject('icon.monitor') }}
   </div>
 
   {% if not permissions.sessions %}
@@ -27,13 +22,7 @@
             data-action="revoke-other-sessions"
             style="height: 36px; padding: 0 14px; border-radius: 10px;
                    font-size: 12px;">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-           style="width: 14px; height: 14px;">
-        <path d="M16 17l5-5-5-5"/>
-        <path d="M21 12H9"/>
-        <path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7"/>
-      </svg>
+            {{ inject('icon.logout-14') }}
       Log out other sessions
     </button>
     {% endif %}
@@ -46,17 +35,9 @@
 
       <span class="session-icon">
         {% if 'iOS' in (s.device_label or '') or 'Android' in (s.device_label or '') %}
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="6" y="2" width="12" height="20" rx="3"/>
-          <path d="M11 18h2"/>
-        </svg>
+                {{ inject('icon.smartphone') }}
         {% else %}
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="4" width="20" height="14" rx="3"/>
-          <path d="M8 20h8"/>
-        </svg>
+                {{ inject('icon.display') }}
         {% endif %}
       </span>
 

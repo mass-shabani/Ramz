@@ -83,6 +83,21 @@ class TemplateServiceModule(IModule):
             ("icon.calendar", "calendar.svg"),
             ("icon.target", "target.svg"),
             ("icon.card", "card.svg"),
+            ("icon.plus-24", "plus-24.svg"),
+            ("icon.bank-card", "bank-card.svg"),
+            ("icon.power-arc", "power-arc.svg"),
+            ("icon.circle-check", "circle-check.svg"),
+            ("icon.info-22", "info-22.svg"),
+            ("icon.trash", "trash.svg"),
+            ("icon.monitor", "monitor.svg"),
+            ("icon.bank", "bank.svg"),
+            ("icon.alert-triangle", "alert-triangle.svg"),
+            ("icon.logout-14", "logout-14.svg"),
+            ("icon.smartphone", "smartphone.svg"),
+            ("icon.display", "display.svg"),
+            ("icon.info-thin", "info-thin.svg"),
+            ("icon.menu", "menu.svg"),
+            ("icon.shield-check-thin", "shield-check-thin.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:

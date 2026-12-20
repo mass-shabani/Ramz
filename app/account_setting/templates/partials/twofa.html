@@ -1,9 +1,6 @@
 <ramz-card title="Two-Factor Authentication" subtitle="Extra security for your account">
   <div slot="icon" class="card-icon icon-soft--violet">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>
-    </svg>
+        {{ inject('icon.shield') }}
   </div>
 
   {% if not permissions.twofa %}
@@ -15,11 +12,7 @@
   {% if profile.two_factor_enabled %}
   <div class="twofa-banner">
     <span class="twofa-banner-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>
-        <path d="m9 12 2 2 4-4"/>
-      </svg>
+            {{ inject('icon.shield-check-thin') }}
     </span>
     <div class="twofa-banner-text">
       <strong>Two-factor authentication is enabled</strong>
@@ -37,12 +30,7 @@
   {% else %}
   <div class="twofa-banner" style="background: rgba(40,54,84,0.4); border-color: var(--border);">
     <span class="twofa-banner-icon" style="background: rgba(129,140,248,0.10);">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"/>
-        <path d="M12 8v4"/>
-        <path d="M12 16h.01"/>
-      </svg>
+            {{ inject('icon.info-thin') }}
     </span>
     <div class="twofa-banner-text">
       <strong>Two-factor authentication is not enabled</strong>
@@ -54,10 +42,7 @@
     <input type="hidden" name="section" value="twofa" />
     <div class="settings-actions" style="justify-content: flex-start; border-top: none; margin-top: 0; padding-top: 0;">
       <button class="btn-primary" type="submit">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 5v14M5 12h14"/>
-        </svg>
+                {{ inject('icon.plus-24') }}
         Enable 2FA
       </button>
     </div>

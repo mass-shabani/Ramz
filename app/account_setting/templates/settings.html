@@ -16,12 +16,7 @@
     >
       <button slot="hamburger" type="button" class="standalone-menu-btn"
               id="settingsMobileToggle" aria-label="Open settings menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 7h16"/>
-          <path d="M4 12h10"/>
-          <path d="M4 17h16"/>
-        </svg>
+                {{ inject('icon.menu') }}
       </button>
     </ramz-topbar>
 
@@ -39,10 +34,7 @@
       {% if flash_status == 'success' %}
       <div class="settings-flash success">
         <span class="settings-flash-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 6 9 17l-5-5"/>
-          </svg>
+                    {{ inject('icon.check-bold') }}
         </span>
         <div class="settings-flash-body">
           <strong>Changes saved</strong>
@@ -62,12 +54,7 @@
       {% elif flash_status == 'error' %}
       <div class="settings-flash error">
         <span class="settings-flash-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"/>
-            <path d="M12 8v5"/>
-            <path d="M12 16h.01"/>
-          </svg>
+                    {{ inject('icon.info') }}
         </span>
         <div class="settings-flash-body">
           <strong>
@@ -115,11 +102,7 @@
              data-section="personal"
              data-endpoint="/settings/account/partials/personal">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="8" r="3.6"/>
-                <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
-              </svg>
+                            {{ inject('icon.user') }}
             </span>
             Personal Info
           </a>
@@ -129,11 +112,7 @@
              data-section="contact"
              data-endpoint="/settings/account/partials/contact">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="3"/>
-                <path d="m3 7 9 6 9-6"/>
-              </svg>
+                            {{ inject('icon.mail') }}
             </span>
             Contact Info
           </a>
@@ -143,11 +122,7 @@
              data-section="password"
              data-endpoint="/settings/account/partials/password">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="4" y="10" width="16" height="11" rx="3"/>
-                <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-              </svg>
+                            {{ inject('icon.lock') }}
             </span>
             Password
           </a>
@@ -157,10 +132,7 @@
              data-section="twofa"
              data-endpoint="/settings/account/partials/twofa">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>
-              </svg>
+                            {{ inject('icon.shield') }}
             </span>
             2FA
           </a>
@@ -170,10 +142,7 @@
              data-section="subscription"
              data-endpoint="/settings/account/partials/subscription">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2 15 8l7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>
-              </svg>
+                            {{ inject('icon.star') }}
             </span>
             Subscription
           </a>
@@ -183,11 +152,7 @@
              data-section="banking"
              data-endpoint="/settings/account/partials/banking">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="5" width="20" height="14" rx="3"/>
-                <path d="M2 10h20"/>
-              </svg>
+                            {{ inject('icon.bank-card') }}
             </span>
             Banking
           </a>
@@ -197,12 +162,7 @@
              data-section="sessions"
              data-endpoint="/settings/account/partials/sessions">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="14" rx="3"/>
-                <path d="M8 20h8"/>
-                <path d="M12 18v2"/>
-              </svg>
+                            {{ inject('icon.monitor') }}
             </span>
             Sessions
           </a>
@@ -229,12 +189,7 @@
              data-section="danger"
              data-endpoint="/settings/account/partials/danger">
             <span class="settings-nav-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 6h18"/>
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-              </svg>
+                            {{ inject('icon.trash') }}
             </span>
             Delete Account
           </a>

@@ -1,10 +1,6 @@
 <ramz-card title="Personal Information" subtitle="Basic identity details">
   <div slot="icon" class="card-icon icon-soft--indigo">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="8" r="3.6"/>
-      <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
-    </svg>
+        {{ inject('icon.user') }}
   </div>
 
   {% if not permissions.profile_edit %}
@@ -93,10 +89,7 @@
     <div class="settings-actions">
       <button type="button" class="btn-ghost" data-action="cancel" disabled>Cancel</button>
       <button class="btn-primary" type="submit">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 6 9 17l-5-5"/>
-        </svg>
+                {{ inject('icon.check') }}
         Save Changes
       </button>
     </div>
