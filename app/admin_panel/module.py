@@ -90,6 +90,14 @@ class AdminPanelModule(IModule):
                     ("admin.icon.file", "file.svg"),
                     ("admin.icon.search", "search.svg"),
                     ("admin.icon.sync", "sync.svg"),
+                    ("admin.icon.lock-bold", "lock-bold.svg"),
+                    ("admin.icon.trash", "trash.svg"),
+                    ("admin.icon.pencil", "pencil.svg"),
+                    ("admin.icon.lock-gold", "lock-gold.svg"),
+                    ("admin.icon.eye", "eye.svg"),
+                    ("admin.icon.power", "power.svg"),
+                    ("admin.icon.wrench", "wrench.svg"),
+                    ("admin.icon.lock-open", "lock-open.svg"),
                 ):
                     inject_service.register(
                         icon_key,
@@ -101,7 +109,7 @@ class AdminPanelModule(IModule):
                     )
                 if logger:
                     logger.log(
-                        "admin_panel icons registered (3 module-owned)",
+                        "admin_panel icons registered (11 module-owned)",
                         tag="admin",
                     )
             except Exception as exc:
