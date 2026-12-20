@@ -10,10 +10,7 @@
     <p>Here's what's moving in your markets today.</p>
   </div>
   <button class="btn-primary" type="button">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="2.2" stroke-linecap="round">
-      <path d="M12 5v14M5 12h14"/>
-    </svg>
+        {{ inject('icon.plus') }}
     New Prediction
   </button>
 </div>
@@ -28,20 +25,13 @@
     </div>
 
     <div slot="icon" class="card-icon icon-soft--indigo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"/>
-        <path d="M12 7v5l3 2"/>
-      </svg>
+            {{ inject('icon.clock') }}
     </div>
 
     <div class="stat-value">248</div>
 
     <div slot="footer" class="trend up">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m6 15 6-6 6 6"/>
-      </svg>
+            {{ inject('icon.chevron-up') }}
       12.4% <span>vs last week</span>
     </div>
   </ramz-card>
@@ -53,20 +43,13 @@
     </div>
 
     <div slot="icon" class="card-icon icon-soft--green">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m6 15 6-6 6 6"/>
-        <path d="M6 9h12"/>
-      </svg>
+            {{ inject('icon.upload') }}
     </div>
 
     <div class="stat-value">84.2%</div>
 
     <div slot="footer" class="trend up">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m6 15 6-6 6 6"/>
-      </svg>
+            {{ inject('icon.chevron-up') }}
       3.1% <span>vs last week</span>
     </div>
   </ramz-card>
@@ -78,20 +61,13 @@
     </div>
 
     <div slot="icon" class="card-icon icon-soft--amber">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2v20"/>
-        <path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>
-      </svg>
+            {{ inject('icon.dollar') }}
     </div>
 
     <div class="stat-value">$84.5K</div>
 
     <div slot="footer" class="trend up">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m6 15 6-6 6 6"/>
-      </svg>
+            {{ inject('icon.chevron-up') }}
       23.2% <span>vs last week</span>
     </div>
   </ramz-card>
@@ -103,19 +79,13 @@
     </div>
 
     <div slot="icon" class="card-icon icon-soft--rose">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/>
-      </svg>
+            {{ inject('icon.chat') }}
     </div>
 
     <div class="stat-value">32</div>
 
     <div slot="footer" class="trend down">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m6 9 6 6 6-6"/>
-      </svg>
+            {{ inject('icon.chevron-down') }}
       5.3% <span>vs last week</span>
     </div>
   </ramz-card>
