@@ -86,6 +86,14 @@ SUPPORTED_CACHES = {
     CACHE_NONE,
 }
 
+SCOPE_GLOBAL = "global"
+SCOPE_USER = "user"
+
+SUPPORTED_SCOPES = {
+    SCOPE_GLOBAL,
+    SCOPE_USER,
+}
+
 # Option keys masked by info() so introspection cannot leak credentials.
 REDACTED_OPTION_KEYS = frozenset({
     "secret",
@@ -137,11 +145,12 @@ class InjectionRegistry:
     """
     Named content registry for server-side injection.
 
-    Static kinds (inline/file/fragment/data_uri) resolve synchronously and
-    cache preformatted values. TTL entries expire by wall clock. warm(),
+    Static kinds (inline/file/fragment/data_uri/bundle) resolve synchronously
+    and cache preformatted values. Callable providers cache per parameter
+    signature; scope="user" requires an explicit user_id and never reads or
+    writes the cache without one. TTL entries expire by wall clock. warm(),
     refresh() and invalidate() let startup code or a future worker manage
-    cache lifetime. Async providers and user-scoped caching arrive in
-    later Phase 80 tasks.
+    cache lifetime. Async providers arrive in a later Phase 80 task.
     """
 
     def __init__(
@@ -225,6 +234,10 @@ class InjectionRegistry:
                 arguments; async providers are not supported yet).
                 Params are cached per signature for callable items only.
                 Bundle sources are always resolved without params.
+                scope (callable: 'global' default, or 'user'). A 'user'
+                scoped key requires an explicit user_id param; without it
+                nothing is read from or written to the cache and the
+                fallback is returned.
 
         Returns:
             self, to allow fluent registration.
@@ -347,6 +360,13 @@ class InjectionRegistry:
                     f"Callable injection '{key}' provider is async; async "
                     f"providers arrive with aget/awarm in a later Phase 80 task."
                 )
+            scope = options.get("scope", SCOPE_GLOBAL)
+            if scope not in SUPPORTED_SCOPES:
+                raise ValueError(
+                    f"Callable injection '{key}' scope must be one of "
+                    f"{sorted(SUPPORTED_SCOPES)}."
+                )
+            options["scope"] = scope
 
         for opt_name in ("mtime_interval", "stale_ttl", "ttl"):
             if opt_name in options:
@@ -535,6 +555,9 @@ class InjectionRegistry:
                 skipped.append(key)
                 continue
             if item.kind == KIND_CALLABLE:
+                if item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER:
+                    skipped.append(key)
+                    continue
                 bucket = self._dyn_cache.get(key)
                 entry = bucket.get("") if bucket is not None else None
             else:
@@ -609,19 +632,41 @@ class InjectionRegistry:
                     dropped += 1
             return dropped
 
-    def refresh(self, key: str) -> bool:
+    def refresh(self, key: str, **params: Any) -> bool:
         """
         Re-resolve one key now and atomically replace its cache entry.
 
         Readers see either the old or the new entry, never a partial one.
         On provider failure the previous entry is kept so stale serving
         still works. Returns False for unknown keys or failed providers.
+        Callable keys accept the same params as get(); a user-scoped key
+        needs an explicit user_id so a worker can refresh one user's entry.
         """
         item = self._items.get(key)
         if item is None:
             return False
+
+        sig = ""
+        if item.kind == KIND_CALLABLE:
+            if (
+                item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER
+                and not params.get("user_id")
+            ):
+                self._log(
+                    "warning",
+                    "Injection refresh needs user_id: key=%s",
+                    key,
+                )
+                return False
+            computed = self._dyn_sig(params)
+            if computed is None:
+                return False
+            sig = computed
+
         try:
-            new_entry = self._build_entry(item)
+            new_entry = self._build_entry(
+                item, params if item.kind == KIND_CALLABLE else None
+            )
         except Exception as exc:
             self._log(
                 "warning",
@@ -634,7 +679,7 @@ class InjectionRegistry:
             return True
         with self._lock:
             if item.kind == KIND_CALLABLE:
-                self._dyn_cache.setdefault(key, {})[""] = new_entry
+                self._dyn_cache.setdefault(key, {})[sig] = new_entry
             else:
                 self._cache[key] = new_entry
         self._error_logged.discard(key)
@@ -662,6 +707,7 @@ class InjectionRegistry:
                 result[key] = {
                     "kind": item.kind,
                     "cache": item.cache,
+                    "scope": item.options.get("scope", SCOPE_GLOBAL),
                     "module_name": item.module_name,
                     "tags": list(item.tags),
                     "variants": variants,
@@ -787,6 +833,18 @@ class InjectionRegistry:
         parameterized call can never be served a plain-key entry. Provider
         failures use the same stale/fallback path as every other kind.
         """
+        if (
+            item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER
+            and not params.get("user_id")
+        ):
+            return self._resolve_error(
+                item,
+                key,
+                None,
+                ValueError(f"user-scoped injection '{key}' requires user_id"),
+                mode=mode,
+            )
+
         sig = self._dyn_sig(params)
         bucket = self._dyn_cache.get(key)
         entry = bucket.get(sig) if bucket is not None and sig is not None else None
@@ -1170,4 +1228,6 @@ __all__ = [
     "CACHE_MTIME",
     "CACHE_TTL",
     "CACHE_NONE",
+    "SCOPE_GLOBAL",
+    "SCOPE_USER",
 ]
