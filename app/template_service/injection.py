@@ -1010,9 +1010,17 @@ class InjectionRegistry:
 
         A source with a fresh cache entry is reused, so building a bundle
         never invokes an already-resolved provider a second time and the
-        bundle agrees with the standalone key. Sources without a fresh
-        entry are read directly. A missing source fails the whole bundle;
-        cycles are rejected instead of recursing forever.
+        bundle agrees with the standalone key. Callable sources reuse their
+        no-argument bucket. Sources without a fresh entry are read directly.
+
+        A user-scoped callable can never be a bundle source. A bundle is a
+        shared snapshot, so materializing per-user content into it would
+        serve one user's value to everyone. The guard lives here as well as
+        in _resolve_dynamic because _read_source is a second entry point to
+        a provider and would otherwise bypass the scope check.
+
+        A missing source fails the whole bundle; cycles are rejected instead
+        of recursing forever.
         """
         if item.key in visiting:
             chain = " -> ".join(visiting + (item.key,))
@@ -1030,6 +1038,14 @@ class InjectionRegistry:
                     f"Bundle '{item.key}' source not registered: {source_key}"
                 )
             entry = self._cache.get(source_key)
+            if source_item.kind == KIND_CALLABLE:
+                if source_item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER:
+                    raise ValueError(
+                        f"Bundle '{item.key}' cannot source user-scoped key "
+                        f"'{source_key}': bundles are shared snapshots."
+                    )
+                bucket = self._dyn_cache.get(source_key)
+                entry = bucket.get("") if bucket is not None else None
             if entry is not None and self._entry_fresh(source_item, entry):
                 raw = entry.raw
             else:
