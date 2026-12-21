@@ -1,7 +1,7 @@
 """
 Content injection registry for Ramz template_service.
 
-Phase 80.3 — hardened content injection core.
+Phase 80.6 — dynamic injection core.
 
 This module provides a named content registry that can later be used by:
 - Jinja templates through template_service globals.
@@ -52,6 +52,7 @@ OUTPUT_URL = "url"
 
 CACHE_PERMANENT = "permanent"
 CACHE_MTIME = "mtime"
+CACHE_TTL = "ttl"
 CACHE_NONE = "none"
 
 
@@ -73,6 +74,7 @@ SUPPORTED_OUTPUTS = {
 SUPPORTED_CACHES = {
     CACHE_PERMANENT,
     CACHE_MTIME,
+    CACHE_TTL,
     CACHE_NONE,
 }
 
@@ -120,15 +122,18 @@ class CacheEntry:
     resolved_at: float = field(default_factory=time.time)
     checked_at: float = 0.0
     stale_since: float | None = None
+    expires_at: float | None = None
 
 
 class InjectionRegistry:
     """
     Named content registry for server-side injection.
 
-    The registry is intentionally synchronous. Async providers, TTL and
-    user-scoped caching, and placeholder substitution are added in later
-    Phase 80 tasks.
+    Static kinds (inline/file/fragment/data_uri) resolve synchronously and
+    cache preformatted values. TTL entries expire by wall clock. warm(),
+    refresh() and invalidate() let startup code or a future worker manage
+    cache lifetime. Async providers and user-scoped caching arrive in
+    later Phase 80 tasks.
     """
 
     def __init__(
@@ -188,8 +193,8 @@ class InjectionRegistry:
             path: File path for file-based items. Absolute paths recommended.
             output: Output mode: markup, text, attr, json, url.
                 Defaults to url for data_uri and markup otherwise.
-            cache: Cache policy. Defaults to permanent for inline and mtime
-                for file-based items.
+            cache: Cache policy: permanent, mtime, ttl, none. Defaults to
+                permanent for inline and mtime for file-based items.
             module_name: Owning module name, used for cleanup/debugging.
             tags: Optional tags for grouping/filtering.
             form_id: Optional future access-control hook. Unused in MVP.
@@ -200,7 +205,9 @@ class InjectionRegistry:
                 mtime_interval (seconds between mtime checks, default 1.0;
                 zero or negative checks on every call),
                 stale_ttl (seconds to serve stale cache on error, default 300;
-                negative means unlimited).
+                negative means unlimited),
+                ttl (seconds before a 'ttl' entry expires; required when
+                cache='ttl', must be greater than zero).
 
         Returns:
             self, to allow fluent registration.
@@ -280,7 +287,7 @@ class InjectionRegistry:
                     raise ValueError(f"Data URI injection '{key}' mime must be a valid type/subtype token.")
                 options["mime"] = mime.strip()
 
-        for opt_name in ("mtime_interval", "stale_ttl"):
+        for opt_name in ("mtime_interval", "stale_ttl", "ttl"):
             if opt_name in options:
                 try:
                     options[opt_name] = float(options[opt_name])
@@ -288,6 +295,18 @@ class InjectionRegistry:
                     raise ValueError(
                         f"Injection '{key}' option '{opt_name}' must be a number."
                     ) from None
+
+        if cache == CACHE_TTL:
+            if "ttl" not in options:
+                raise ValueError(
+                    f"Cache policy 'ttl' for '{key}' requires a 'ttl' option "
+                    f"in seconds."
+                )
+            if options["ttl"] <= 0:
+                raise ValueError(
+                    f"Cache policy 'ttl' for '{key}' requires ttl > 0; "
+                    f"use cache='none' to resolve on every call."
+                )
 
         if resolved_path is not None and not self._is_path_allowed(resolved_path):
             raise ValueError(
@@ -421,6 +440,162 @@ class InjectionRegistry:
         """
         return self._resolve(key, params, mode="url")
 
+    # ------------------------------------------------------------------
+    # Cache lifecycle — startup warm-up and future refresh workers
+    # ------------------------------------------------------------------
+
+    def warm(
+        self,
+        keys: Iterable[str] | None = None,
+        *,
+        force: bool = False,
+    ) -> dict[str, Any]:
+        """
+        Pre-resolve keys so the first request pays no provider cost.
+
+        keys=None warms every registered key. force=True re-resolves even
+        when a fresh entry exists. CACHE_NONE keys are skipped because they
+        cannot be cached. Never raises: failures are logged and reported.
+        """
+        targets = list(self._items) if keys is None else list(keys)
+        warmed = 0
+        skipped: list[str] = []
+        failed: list[str] = []
+        started = time.time()
+
+        for key in targets:
+            item = self._items.get(key)
+            if item is None:
+                failed.append(key)
+                continue
+            if item.cache == CACHE_NONE:
+                skipped.append(key)
+                continue
+            if not force:
+                entry = self._cache.get(key)
+                try:
+                    if entry is not None and self._entry_fresh(item, entry):
+                        warmed += 1
+                        continue
+                except Exception:
+                    pass
+            try:
+                new_entry = self._build_entry(item)
+            except Exception as exc:
+                self._log(
+                    "warning",
+                    "Injection warm failed: key=%s error=%s",
+                    key,
+                    exc,
+                )
+                failed.append(key)
+                continue
+            with self._lock:
+                self._cache[key] = new_entry
+            self._error_logged.discard(key)
+            warmed += 1
+
+        return {
+            "requested": len(targets),
+            "warmed": warmed,
+            "skipped": skipped,
+            "failed": failed,
+            "elapsed_ms": (time.time() - started) * 1000.0,
+        }
+
+    def invalidate(
+        self,
+        key: str | None = None,
+        *,
+        module_name: str | None = None,
+        tags: Iterable[str] | None = None,
+    ) -> int:
+        """
+        Drop cache entries without unregistering items.
+
+        key selects one entry. module_name and tags select groups and are
+        ANDed together. With no selector every entry is dropped. Returns
+        the number of entries dropped.
+        """
+        want_tags = set(tags) if tags is not None else None
+
+        with self._lock:
+            if key is not None:
+                return 1 if self._cache.pop(key, None) is not None else 0
+
+            dropped = 0
+            for item_key in list(self._cache.keys()):
+                item = self._items.get(item_key)
+                if item is None:
+                    self._cache.pop(item_key, None)
+                    dropped += 1
+                    continue
+                if module_name is not None and item.module_name != module_name:
+                    continue
+                if want_tags is not None and not want_tags.intersection(item.tags):
+                    continue
+                self._cache.pop(item_key, None)
+                dropped += 1
+            return dropped
+
+    def refresh(self, key: str) -> bool:
+        """
+        Re-resolve one key now and atomically replace its cache entry.
+
+        Readers see either the old or the new entry, never a partial one.
+        On provider failure the previous entry is kept so stale serving
+        still works. Returns False for unknown keys or failed providers.
+        """
+        item = self._items.get(key)
+        if item is None:
+            return False
+        try:
+            new_entry = self._build_entry(item)
+        except Exception as exc:
+            self._log(
+                "warning",
+                "Injection refresh failed: key=%s error=%s",
+                key,
+                exc,
+            )
+            return False
+        if item.cache == CACHE_NONE:
+            return True
+        with self._lock:
+            self._cache[key] = new_entry
+        self._error_logged.discard(key)
+        return True
+
+    def cache_info(self) -> dict[str, dict[str, Any]]:
+        """
+        Cache state per key for operators and future refresh workers.
+
+        No raw content is exposed. age and expires_in are seconds; None
+        means not applicable for that policy.
+        """
+        now = time.time()
+        with self._lock:
+            result: dict[str, dict[str, Any]] = {}
+            for key in sorted(self._items.keys()):
+                item = self._items[key]
+                entry = self._cache.get(key)
+                result[key] = {
+                    "kind": item.kind,
+                    "cache": item.cache,
+                    "module_name": item.module_name,
+                    "tags": list(item.tags),
+                    "cached": entry is not None,
+                    "age": (now - entry.resolved_at) if entry is not None else None,
+                    "expires_in": (
+                        entry.expires_at - now
+                        if entry is not None and entry.expires_at is not None
+                        else None
+                    ),
+                    "stale": entry is not None and entry.stale_since is not None,
+                    "ttl": item.options.get("ttl"),
+                }
+            return result
+
     def _safe_options(self, options: dict[str, Any]) -> dict[str, Any]:
         """Copy options for introspection, masking credential-like keys."""
         return {
@@ -520,6 +695,8 @@ class InjectionRegistry:
                 entry.checked_at = now
                 return True
             return False
+        if item.cache == CACHE_TTL:
+            return entry.expires_at is not None and time.time() < entry.expires_at
         return False
 
     def _build_entry(self, item: InjectionItem) -> CacheEntry:
@@ -532,6 +709,12 @@ class InjectionRegistry:
         raw_text = "" if raw is None else str(raw)
         markup = value if isinstance(value, Markup) else Markup(value)
         url_markup = Markup(escape(raw_text))
+        now = time.time()
+        expires_at = (
+            now + float(item.options["ttl"])
+            if item.cache == CACHE_TTL
+            else None
+        )
         return CacheEntry(
             raw=raw,
             value=value,
@@ -540,7 +723,8 @@ class InjectionRegistry:
             url_markup=url_markup,
             mtime_ns=stat.st_mtime_ns if stat is not None else None,
             size=stat.st_size if stat is not None else None,
-            checked_at=time.time(),
+            checked_at=now,
+            expires_at=expires_at,
         )
 
     def _resolve_error(
@@ -786,5 +970,6 @@ __all__ = [
     "OUTPUT_URL",
     "CACHE_PERMANENT",
     "CACHE_MTIME",
+    "CACHE_TTL",
     "CACHE_NONE",
 ]
