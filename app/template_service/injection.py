@@ -13,6 +13,7 @@ Current supported source kinds:
 - file: whole text file loaded from disk.
 - fragment: literal region between two markers inside a text file.
 - data_uri: file bytes encoded as a base64 data URI.
+- bundle: ordered concatenation of other registered keys.
 
 Future phases may add callable, template, bundle and sprite
 helpers without changing the public registration shape.
@@ -43,6 +44,7 @@ KIND_INLINE = "inline"
 KIND_FILE = "file"
 KIND_FRAGMENT = "fragment"
 KIND_DATA_URI = "data_uri"
+KIND_BUNDLE = "bundle"
 
 OUTPUT_MARKUP = "markup"
 OUTPUT_TEXT = "text"
@@ -61,6 +63,7 @@ SUPPORTED_KINDS = {
     KIND_FILE,
     KIND_FRAGMENT,
     KIND_DATA_URI,
+    KIND_BUNDLE,
 }
 
 SUPPORTED_OUTPUTS = {
@@ -188,7 +191,7 @@ class InjectionRegistry:
 
         Args:
             key: Dot-namespaced injection key, e.g. "icon.coins".
-            kind: Source kind: inline, file, fragment, data_uri.
+            kind: Source kind: inline, file, fragment, data_uri, bundle.
             content: Literal content for inline items.
             path: File path for file-based items. Absolute paths recommended.
             output: Output mode: markup, text, attr, json, url.
@@ -207,7 +210,9 @@ class InjectionRegistry:
                 stale_ttl (seconds to serve stale cache on error, default 300;
                 negative means unlimited),
                 ttl (seconds before a 'ttl' entry expires; required when
-                cache='ttl', must be greater than zero).
+                cache='ttl', must be greater than zero),
+                sources (bundle: ordered key list; every key must resolve),
+                separator (bundle: string joined between parts, default "").
 
         Returns:
             self, to allow fluent registration.
@@ -233,7 +238,11 @@ class InjectionRegistry:
             )
 
         if cache is None:
-            cache = CACHE_PERMANENT if kind == KIND_INLINE else CACHE_MTIME
+            cache = (
+                CACHE_PERMANENT
+                if kind in (KIND_INLINE, KIND_BUNDLE)
+                else CACHE_MTIME
+            )
 
         if cache not in SUPPORTED_CACHES:
             raise ValueError(
@@ -286,6 +295,34 @@ class InjectionRegistry:
                 if not isinstance(mime, str) or not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", mime.strip()):
                     raise ValueError(f"Data URI injection '{key}' mime must be a valid type/subtype token.")
                 options["mime"] = mime.strip()
+
+        if kind == KIND_BUNDLE:
+            sources = options.get("sources")
+            if not isinstance(sources, (list, tuple)) or not sources:
+                raise ValueError(
+                    f"Bundle injection '{key}' requires a non-empty 'sources' list."
+                )
+            normalized_sources: list[str] = []
+            for src in sources:
+                if not isinstance(src, str) or not src.strip():
+                    raise ValueError(
+                        f"Bundle injection '{key}' sources must be non-empty strings."
+                    )
+                normalized_sources.append(src.strip())
+            if key in normalized_sources:
+                raise ValueError(
+                    f"Bundle injection '{key}' cannot include itself in sources."
+                )
+            options["sources"] = tuple(normalized_sources)
+            if not isinstance(options.get("separator", ""), str):
+                raise ValueError(
+                    f"Bundle injection '{key}' separator must be a string."
+                )
+            if output == OUTPUT_JSON:
+                raise ValueError(
+                    f"Bundle injection '{key}' does not support json output; "
+                    f"use markup, text, attr or url."
+                )
 
         for opt_name in ("mtime_interval", "stale_ttl", "ttl"):
             if opt_name in options:
@@ -758,10 +795,17 @@ class InjectionRegistry:
             return fallback if isinstance(fallback, Markup) else Markup(fallback)
         return fallback
 
-    def _read_source(self, item: InjectionItem) -> Any:
+    def _read_source(
+        self,
+        item: InjectionItem,
+        visiting: tuple[str, ...] = (),
+    ) -> Any:
         """Read raw content from the registered source without registry lock."""
         if item.kind == KIND_INLINE:
             return item.content
+
+        if item.kind == KIND_BUNDLE:
+            return self._read_bundle(item, visiting)
 
         if item.kind in (KIND_FILE, KIND_FRAGMENT, KIND_DATA_URI):
             if item.path is None:
@@ -783,6 +827,39 @@ class InjectionRegistry:
             return text
 
         raise ValueError(f"Unsupported injection kind: {item.kind}")
+
+    def _read_bundle(
+        self,
+        item: InjectionItem,
+        visiting: tuple[str, ...] = (),
+    ) -> str:
+        """
+        Concatenate the raw content of every source key, in order.
+
+        Sources are read directly rather than from their own cache so a
+        bundle is a deterministic snapshot taken when it is built. A missing
+        source fails the whole bundle; cycles are rejected instead of
+        recursing forever.
+        """
+        if item.key in visiting:
+            chain = " -> ".join(visiting + (item.key,))
+            raise ValueError(f"Bundle cycle detected: {chain}")
+
+        sources = item.options.get("sources") or ()
+        separator = str(item.options.get("separator", ""))
+        trail = visiting + (item.key,)
+        parts: list[str] = []
+
+        for source_key in sources:
+            source_item = self._items.get(source_key)
+            if source_item is None:
+                raise ValueError(
+                    f"Bundle '{item.key}' source not registered: {source_key}"
+                )
+            raw = self._read_source(source_item, trail)
+            parts.append("" if raw is None else str(raw))
+
+        return separator.join(parts)
 
     def _extract_fragment(self, text: str, item: InjectionItem) -> str:
         """Extract literal text between start/end markers."""
@@ -963,6 +1040,7 @@ __all__ = [
     "KIND_FILE",
     "KIND_FRAGMENT",
     "KIND_DATA_URI",
+    "KIND_BUNDLE",
     "OUTPUT_MARKUP",
     "OUTPUT_TEXT",
     "OUTPUT_ATTR",
