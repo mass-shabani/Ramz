@@ -27,6 +27,7 @@ result with Markup or use `get_markup()` to avoid double escaping.
 from __future__ import annotations
 
 import base64
+import hashlib
 import inspect
 import json
 import mimetypes
@@ -151,6 +152,7 @@ class InjectionRegistry:
         self._logger = logger
         self._items: dict[str, InjectionItem] = {}
         self._cache: dict[str, CacheEntry] = {}
+        self._dyn_cache: dict[str, dict[str, CacheEntry]] = {}
         self._missing_logged: set[str] = set()
         self._error_logged: set[str] = set()
         self._log_cache_max = 512
@@ -218,8 +220,11 @@ class InjectionRegistry:
                 cache='ttl', must be greater than zero),
                 sources (bundle: ordered key list; every key must resolve),
                 separator (bundle: string joined between parts, default ""),
-                provider (callable: zero-argument trusted function returning
-                the raw value; async providers are not supported yet).
+                provider (callable: trusted function returning the raw value;
+                it receives the params passed to get()/url() as keyword
+                arguments; async providers are not supported yet).
+                Params are cached per signature for callable items only.
+                Bundle sources are always resolved without params.
 
         Returns:
             self, to allow fluent registration.
@@ -425,11 +430,12 @@ class InjectionRegistry:
         return True
 
     def unregister(self, key: str) -> bool:
-        """Remove a registered item and its cache entry."""
+        """Remove a registered item and both of its cache entries."""
         with self._lock:
             existed = key in self._items
             self._items.pop(key, None)
             self._cache.pop(key, None)
+            self._dyn_cache.pop(key, None)
             self._missing_logged.discard(key)
             return existed
 
@@ -444,6 +450,7 @@ class InjectionRegistry:
                 if item.module_name == module_name:
                     self._items.pop(key, None)
                     self._cache.pop(key, None)
+                    self._dyn_cache.pop(key, None)
                     self._missing_logged.discard(key)
                     removed += 1
 
@@ -527,8 +534,12 @@ class InjectionRegistry:
             if item.cache == CACHE_NONE:
                 skipped.append(key)
                 continue
-            if not force:
+            if item.kind == KIND_CALLABLE:
+                bucket = self._dyn_cache.get(key)
+                entry = bucket.get("") if bucket is not None else None
+            else:
                 entry = self._cache.get(key)
+            if not force:
                 try:
                     if entry is not None and self._entry_fresh(item, entry):
                         warmed += 1
@@ -547,7 +558,10 @@ class InjectionRegistry:
                 failed.append(key)
                 continue
             with self._lock:
-                self._cache[key] = new_entry
+                if item.kind == KIND_CALLABLE:
+                    self._dyn_cache.setdefault(key, {})[""] = new_entry
+                else:
+                    self._cache[key] = new_entry
             self._error_logged.discard(key)
             warmed += 1
 
@@ -577,21 +591,22 @@ class InjectionRegistry:
 
         with self._lock:
             if key is not None:
-                return 1 if self._cache.pop(key, None) is not None else 0
+                dropped = 1 if self._cache.pop(key, None) is not None else 0
+                if self._dyn_cache.pop(key, None) is not None:
+                    dropped += 1
+                return dropped
 
             dropped = 0
-            for item_key in list(self._cache.keys()):
-                item = self._items.get(item_key)
-                if item is None:
-                    self._cache.pop(item_key, None)
-                    dropped += 1
-                    continue
+            for item_key in list(self._items.keys()):
+                item = self._items[item_key]
                 if module_name is not None and item.module_name != module_name:
                     continue
                 if want_tags is not None and not want_tags.intersection(item.tags):
                     continue
-                self._cache.pop(item_key, None)
-                dropped += 1
+                if self._cache.pop(item_key, None) is not None:
+                    dropped += 1
+                if self._dyn_cache.pop(item_key, None) is not None:
+                    dropped += 1
             return dropped
 
     def refresh(self, key: str) -> bool:
@@ -618,7 +633,10 @@ class InjectionRegistry:
         if item.cache == CACHE_NONE:
             return True
         with self._lock:
-            self._cache[key] = new_entry
+            if item.kind == KIND_CALLABLE:
+                self._dyn_cache.setdefault(key, {})[""] = new_entry
+            else:
+                self._cache[key] = new_entry
         self._error_logged.discard(key)
         return True
 
@@ -634,12 +652,19 @@ class InjectionRegistry:
             result: dict[str, dict[str, Any]] = {}
             for key in sorted(self._items.keys()):
                 item = self._items[key]
-                entry = self._cache.get(key)
+                if item.kind == KIND_CALLABLE:
+                    bucket = self._dyn_cache.get(key)
+                    entry = bucket.get("") if bucket is not None else None
+                    variants = len(bucket) if bucket is not None else 0
+                else:
+                    entry = self._cache.get(key)
+                    variants = 1 if entry is not None else 0
                 result[key] = {
                     "kind": item.kind,
                     "cache": item.cache,
                     "module_name": item.module_name,
                     "tags": list(item.tags),
+                    "variants": variants,
                     "cached": entry is not None,
                     "age": (now - entry.resolved_at) if entry is not None else None,
                     "expires_in": (
@@ -712,6 +737,9 @@ class InjectionRegistry:
         if entry is not None and item.cache == CACHE_PERMANENT:
             return self._entry_value(entry, mode)
 
+        if item.kind == KIND_CALLABLE:
+            return self._resolve_dynamic(item, key, params, mode=mode)
+
         try:
             if entry is not None and self._entry_fresh(item, entry):
                 return self._entry_value(entry, mode)
@@ -722,6 +750,60 @@ class InjectionRegistry:
         if item.cache != CACHE_NONE:
             with self._lock:
                 self._cache[key] = new_entry
+        self._error_logged.discard(key)
+        return self._entry_value(new_entry, mode)
+
+    @staticmethod
+    def _dyn_sig(params: dict[str, Any]) -> str | None:
+        """
+        Stable cache signature for provider params.
+
+        Empty params use the empty signature so a no-argument provider
+        still lands in a single bucket. None means the params could not be
+        serialized, in which case the result must not be cached.
+        """
+        if not params:
+            return ""
+        try:
+            blob = json.dumps(
+                params, sort_keys=True, separators=(",", ":"), default=str
+            )
+        except Exception:
+            return None
+        return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:16]
+
+    def _resolve_dynamic(
+        self,
+        item: InjectionItem,
+        key: str,
+        params: dict[str, Any],
+        *,
+        mode: str,
+    ) -> str | Markup:
+        """
+        Resolve a callable provider, caching per parameter signature.
+
+        Callable entries live in _dyn_cache, never in _cache, so a
+        parameterized call can never be served a plain-key entry. Provider
+        failures use the same stale/fallback path as every other kind.
+        """
+        sig = self._dyn_sig(params)
+        bucket = self._dyn_cache.get(key)
+        entry = bucket.get(sig) if bucket is not None and sig is not None else None
+
+        if entry is not None and item.cache == CACHE_PERMANENT:
+            return self._entry_value(entry, mode)
+
+        try:
+            if entry is not None and self._entry_fresh(item, entry):
+                return self._entry_value(entry, mode)
+            new_entry = self._build_entry(item, params)
+        except Exception as exc:
+            return self._resolve_error(item, key, entry, exc, mode=mode)
+
+        if sig is not None and item.cache != CACHE_NONE:
+            with self._lock:
+                self._dyn_cache.setdefault(key, {})[sig] = new_entry
         self._error_logged.discard(key)
         return self._entry_value(new_entry, mode)
 
@@ -755,12 +837,16 @@ class InjectionRegistry:
             return entry.expires_at is not None and time.time() < entry.expires_at
         return False
 
-    def _build_entry(self, item: InjectionItem) -> CacheEntry:
+    def _build_entry(
+        self,
+        item: InjectionItem,
+        params: dict[str, Any] | None = None,
+    ) -> CacheEntry:
         """Read source once and precompute all output representations."""
         # Stat before read: if the file changes during read, the next stat
         # differs and forces a re-read, avoiding stale cached content.
         stat = self._stat_file_locked(item) if item.cache == CACHE_MTIME else None
-        raw = self._read_source(item)
+        raw = self._read_source(item, params=params)
         value = self._format_output(item, raw)
         raw_text = "" if raw is None else str(raw)
         markup = value if isinstance(value, Markup) else Markup(value)
@@ -818,6 +904,7 @@ class InjectionRegistry:
         self,
         item: InjectionItem,
         visiting: tuple[str, ...] = (),
+        params: dict[str, Any] | None = None,
     ) -> Any:
         """Read raw content from the registered source without registry lock."""
         if item.kind == KIND_INLINE:
@@ -832,7 +919,7 @@ class InjectionRegistry:
                 raise ValueError(
                     f"Callable injection '{item.key}' has no provider."
                 )
-            return provider()
+            return provider(**(params or {}))
 
         if item.kind in (KIND_FILE, KIND_FRAGMENT, KIND_DATA_URI):
             if item.path is None:
