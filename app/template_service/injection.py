@@ -863,10 +863,11 @@ class InjectionRegistry:
         """
         Concatenate the raw content of every source key, in order.
 
-        Sources are read directly rather than from their own cache so a
-        bundle is a deterministic snapshot taken when it is built. A missing
-        source fails the whole bundle; cycles are rejected instead of
-        recursing forever.
+        A source with a fresh cache entry is reused, so building a bundle
+        never invokes an already-resolved provider a second time and the
+        bundle agrees with the standalone key. Sources without a fresh
+        entry are read directly. A missing source fails the whole bundle;
+        cycles are rejected instead of recursing forever.
         """
         if item.key in visiting:
             chain = " -> ".join(visiting + (item.key,))
@@ -883,7 +884,11 @@ class InjectionRegistry:
                 raise ValueError(
                     f"Bundle '{item.key}' source not registered: {source_key}"
                 )
-            raw = self._read_source(source_item, trail)
+            entry = self._cache.get(source_key)
+            if entry is not None and self._entry_fresh(source_item, entry):
+                raw = entry.raw
+            else:
+                raw = self._read_source(source_item, trail)
             parts.append("" if raw is None else str(raw))
 
         return separator.join(parts)
