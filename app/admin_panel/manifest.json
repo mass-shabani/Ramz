@@ -1,6 +1,6 @@
 {
   "name": "admin_panel",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "enabled": true,
   "entrypoint": "AdminPanelModule",
   "description": "Administrative panel for managing users, forms, access grants, and roles.",

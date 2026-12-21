@@ -132,6 +132,7 @@ class TemplateServiceModule(IModule):
                     "file",
                     path=icons_dir / icon_file,
                     output="markup",
+                    cache="permanent",
                     module_name="template_service",
                     tags=("icon", "svg", "shared"),
                 )
@@ -181,6 +182,18 @@ class TemplateServiceModule(IModule):
         if logger:
             logger.log(
                 f"slot variants registered ({len(slot_variants)})",
+                tag="template",
+            )
+
+        # TASK 80.6a2 — pay provider cost at boot, not on first request.
+        # Shipped icons are permanent-cached, so this reads each file once
+        # for the whole process lifetime.
+        warm_report = inject_service.warm()
+        if logger:
+            logger.log(
+                f"injection cache warmed: {warm_report['warmed']} keys in "
+                f"{warm_report['elapsed_ms']:.1f}ms "
+                f"(failed={len(warm_report['failed'])})",
                 tag="template",
             )
         

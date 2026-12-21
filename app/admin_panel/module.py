@@ -104,6 +104,7 @@ class AdminPanelModule(IModule):
                         "file",
                         path=icons_dir / icon_file,
                         output="markup",
+                        cache="permanent",
                         module_name="admin_panel",
                         tags=("icon", "svg", "admin"),
                     )
@@ -112,6 +113,9 @@ class AdminPanelModule(IModule):
                         "admin_panel icons registered (11 module-owned)",
                         tag="admin",
                     )
+                # warm() is idempotent: keys already warmed by
+                # template_service are fresh and skipped without I/O.
+                inject_service.warm()
             except Exception as exc:
                 if logger:
                     logger.log(
