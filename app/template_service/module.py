@@ -122,6 +122,8 @@ class TemplateServiceModule(IModule):
             ("icon.check-heavy", "check-heavy.svg"),
             ("icon.chevron-up-10", "chevron-up-10.svg"),
             ("icon.chevron-down-10", "chevron-down-10.svg"),
+            ("icon.dollar-circle", "dollar-circle.svg"),
+            ("icon.briefcase", "briefcase.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:
@@ -142,6 +144,43 @@ class TemplateServiceModule(IModule):
         if logger:
             logger.log(
                 f"shared icon library registered ({len(shared_icons)} icons)",
+                tag="template",
+            )
+        # TASK 80.5t — slot variants for web-component icon slots.
+        # Derived from the base SVG at startup so geometry is never
+        # duplicated on disk. Static shipped assets only: a variant is
+        # frozen at startup, so editing a base file needs a restart.
+        slot_variants = (
+            ("icon.grid-slot", "icon.grid"),
+            ("icon.clock-slot", "icon.clock"),
+            ("icon.dollar-circle-slot", "icon.dollar-circle"),
+            ("icon.chart-line-slot", "icon.chart-line"),
+            ("icon.briefcase-slot", "icon.briefcase"),
+            ("icon.chat-slot", "icon.chat"),
+            ("icon.gear-slot", "icon.gear"),
+        )
+        for variant_key, base_key in slot_variants:
+            try:
+                base_svg = inject_service.url(base_key)
+                if not base_svg.startswith("<svg "):
+                    raise ValueError(f"base '{base_key}' is not an SVG")
+                inject_service.register(
+                    variant_key,
+                    "inline",
+                    content=base_svg.replace("<svg ", '<svg slot="icon" ', 1),
+                    output="markup",
+                    module_name="template_service",
+                    tags=("icon", "svg", "shared", "slot"),
+                )
+            except Exception as exc:
+                if logger:
+                    logger.log(
+                        f"slot variant failed: {variant_key}: {exc}",
+                        level="WARNING", tag="template",
+                    )
+        if logger:
+            logger.log(
+                f"slot variants registered ({len(slot_variants)})",
                 tag="template",
             )
         
