@@ -150,7 +150,8 @@ class InjectionRegistry:
     signature; scope="user" requires an explicit user_id and never reads or
     writes the cache without one. TTL entries expire by wall clock. warm(),
     refresh() and invalidate() let startup code or a future worker manage
-    cache lifetime. Async providers arrive in a later Phase 80 task.
+    cache lifetime. Async providers are resolved only by aget()/awarm(); the
+    sync path returns the fallback, so async keys must be warmed at startup.
     """
 
     def __init__(
@@ -231,7 +232,9 @@ class InjectionRegistry:
                 separator (bundle: string joined between parts, default ""),
                 provider (callable: trusted function returning the raw value;
                 it receives the params passed to get()/url() as keyword
-                arguments; async providers are not supported yet).
+                arguments). An async provider is resolved only by aget() or
+                awarm(); the sync path returns the fallback and logs once,
+                so an async provider must be warmed at startup.
                 Params are cached per signature for callable items only.
                 Bundle sources are always resolved without params.
                 scope (callable: 'global' default, or 'user'). A 'user'
@@ -355,11 +358,7 @@ class InjectionRegistry:
                 raise ValueError(
                     f"Callable injection '{key}' requires a 'provider' callable."
                 )
-            if inspect.iscoroutinefunction(provider):
-                raise ValueError(
-                    f"Callable injection '{key}' provider is async; async "
-                    f"providers arrive with aget/awarm in a later Phase 80 task."
-                )
+            options["is_async"] = bool(inspect.iscoroutinefunction(provider))
             scope = options.get("scope", SCOPE_GLOBAL)
             if scope not in SUPPORTED_SCOPES:
                 raise ValueError(
@@ -558,6 +557,9 @@ class InjectionRegistry:
                 if item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER:
                     skipped.append(key)
                     continue
+                if item.options.get("is_async"):
+                    skipped.append(key)
+                    continue
                 bucket = self._dyn_cache.get(key)
                 entry = bucket.get("") if bucket is not None else None
             else:
@@ -648,6 +650,13 @@ class InjectionRegistry:
 
         sig = ""
         if item.kind == KIND_CALLABLE:
+            if item.options.get("is_async"):
+                self._log(
+                    "warning",
+                    "Injection refresh is sync; use awarm([key], force=True): %s",
+                    key,
+                )
+                return False
             if (
                 item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER
                 and not params.get("user_id")
@@ -708,6 +717,7 @@ class InjectionRegistry:
                     "kind": item.kind,
                     "cache": item.cache,
                     "scope": item.options.get("scope", SCOPE_GLOBAL),
+                    "is_async": bool(item.options.get("is_async")),
                     "module_name": item.module_name,
                     "tags": list(item.tags),
                     "variants": variants,
@@ -722,6 +732,100 @@ class InjectionRegistry:
                     "ttl": item.options.get("ttl"),
                 }
             return result
+
+    # ------------------------------------------------------------------
+    # Async API — required for async providers, optional for everything else
+    # ------------------------------------------------------------------
+
+    async def aget(self, key: str, **params: Any) -> str | Markup:
+        """Async counterpart of get(). Awaits async providers."""
+        return await self._aresolve(key, params, mode="value")
+
+    async def aget_markup(self, key: str, **params: Any) -> Markup:
+        """Async counterpart of get_markup()."""
+        return await self._aresolve(key, params, mode="markup")
+
+    async def aurl(self, key: str, **params: Any) -> str:
+        """Async counterpart of url(): raw string, no HTML escaping."""
+        return await self._aresolve(key, params, mode="raw")
+
+    async def aurl_markup(self, key: str, **params: Any) -> Markup:
+        """Async counterpart of url_markup(): escaped, Jinja-safe."""
+        return await self._aresolve(key, params, mode="url")
+
+    async def awarm(
+        self,
+        keys: Iterable[str] | None = None,
+        *,
+        force: bool = False,
+    ) -> dict[str, Any]:
+        """
+        Warm keys, awaiting async providers. Call this at module startup so
+        the request path never has to await a provider.
+
+        Sequential by design: a future refresh worker can batch or parallelize
+        without changing this contract. CACHE_NONE keys and user-scoped keys
+        are skipped because neither can be pre-cached.
+        """
+        targets = list(self._items) if keys is None else list(keys)
+        warmed = 0
+        skipped: list[str] = []
+        failed: list[str] = []
+        started = time.time()
+
+        for key in targets:
+            item = self._items.get(key)
+            if item is None:
+                failed.append(key)
+                continue
+            if item.cache == CACHE_NONE:
+                skipped.append(key)
+                continue
+            is_callable = item.kind == KIND_CALLABLE
+            if is_callable:
+                if item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER:
+                    skipped.append(key)
+                    continue
+                bucket = self._dyn_cache.get(key)
+                entry = bucket.get("") if bucket is not None else None
+            else:
+                entry = self._cache.get(key)
+            if not force:
+                try:
+                    if entry is not None and self._entry_fresh(item, entry):
+                        warmed += 1
+                        continue
+                except Exception:
+                    pass
+            try:
+                if is_callable and item.options.get("is_async"):
+                    new_entry = await self._abuild_entry(item, {})
+                else:
+                    new_entry = self._build_entry(item)
+            except Exception as exc:
+                self._log(
+                    "warning",
+                    "Injection awarm failed: key=%s error=%s",
+                    key,
+                    exc,
+                )
+                failed.append(key)
+                continue
+            with self._lock:
+                if is_callable:
+                    self._dyn_cache.setdefault(key, {})[""] = new_entry
+                else:
+                    self._cache[key] = new_entry
+            self._error_logged.discard(key)
+            warmed += 1
+
+        return {
+            "requested": len(targets),
+            "warmed": warmed,
+            "skipped": skipped,
+            "failed": failed,
+            "elapsed_ms": (time.time() - started) * 1000.0,
+        }
 
     def _safe_options(self, options: dict[str, Any]) -> dict[str, Any]:
         """Copy options for introspection, masking credential-like keys."""
@@ -796,6 +900,66 @@ class InjectionRegistry:
         if item.cache != CACHE_NONE:
             with self._lock:
                 self._cache[key] = new_entry
+        self._error_logged.discard(key)
+        return self._entry_value(new_entry, mode)
+
+    async def _aresolve(
+        self,
+        key: str,
+        params: dict[str, Any],
+        *,
+        mode: str = "value",
+    ) -> str | Markup:
+        """
+        Async resolver. Everything except async callables delegates to the
+        synchronous path, so static kinds keep their exact fast path and no
+        resolution logic is duplicated.
+        """
+        item = self._items.get(key)
+        if item is None:
+            return self._resolve(key, params, mode=mode)
+        if item.kind != KIND_CALLABLE or not item.options.get("is_async"):
+            return self._resolve(key, params, mode=mode)
+        return await self._aresolve_async(item, key, params, mode=mode)
+
+    async def _aresolve_async(
+        self,
+        item: InjectionItem,
+        key: str,
+        params: dict[str, Any],
+        *,
+        mode: str,
+    ) -> str | Markup:
+        """Resolve an async callable, caching per parameter signature."""
+        if (
+            item.options.get("scope", SCOPE_GLOBAL) == SCOPE_USER
+            and not params.get("user_id")
+        ):
+            return self._resolve_error(
+                item,
+                key,
+                None,
+                ValueError(f"user-scoped injection '{key}' requires user_id"),
+                mode=mode,
+            )
+
+        sig = self._dyn_sig(params)
+        bucket = self._dyn_cache.get(key)
+        entry = bucket.get(sig) if bucket is not None and sig is not None else None
+
+        if entry is not None and item.cache == CACHE_PERMANENT:
+            return self._entry_value(entry, mode)
+
+        try:
+            if entry is not None and self._entry_fresh(item, entry):
+                return self._entry_value(entry, mode)
+            new_entry = await self._abuild_entry(item, params)
+        except Exception as exc:
+            return self._resolve_error(item, key, entry, exc, mode=mode)
+
+        if sig is not None and item.cache != CACHE_NONE:
+            with self._lock:
+                self._dyn_cache.setdefault(key, {})[sig] = new_entry
         self._error_logged.discard(key)
         return self._entry_value(new_entry, mode)
 
@@ -895,16 +1059,13 @@ class InjectionRegistry:
             return entry.expires_at is not None and time.time() < entry.expires_at
         return False
 
-    def _build_entry(
+    def _make_entry(
         self,
         item: InjectionItem,
-        params: dict[str, Any] | None = None,
+        raw: Any,
+        stat: os.stat_result | None,
     ) -> CacheEntry:
-        """Read source once and precompute all output representations."""
-        # Stat before read: if the file changes during read, the next stat
-        # differs and forces a re-read, avoiding stale cached content.
-        stat = self._stat_file_locked(item) if item.cache == CACHE_MTIME else None
-        raw = self._read_source(item, params=params)
+        """Precompute every output representation for a resolved raw value."""
         value = self._format_output(item, raw)
         raw_text = "" if raw is None else str(raw)
         markup = value if isinstance(value, Markup) else Markup(value)
@@ -926,6 +1087,35 @@ class InjectionRegistry:
             checked_at=now,
             expires_at=expires_at,
         )
+
+    def _build_entry(
+        self,
+        item: InjectionItem,
+        params: dict[str, Any] | None = None,
+    ) -> CacheEntry:
+        """Read source once and precompute all output representations."""
+        # Stat before read: if the file changes during read, the next stat
+        # differs and forces a re-read, avoiding stale cached content.
+        stat = self._stat_file_locked(item) if item.cache == CACHE_MTIME else None
+        raw = self._read_source(item, params=params)
+        return self._make_entry(item, raw, stat)
+
+    async def _abuild_entry(
+        self,
+        item: InjectionItem,
+        params: dict[str, Any] | None = None,
+    ) -> CacheEntry:
+        """Await an async provider and precompute its output representations."""
+        provider = item.options.get("provider")
+        if not callable(provider):
+            raise ValueError(f"Callable injection '{item.key}' has no provider.")
+        raw = await provider(**(params or {}))
+        if inspect.isawaitable(raw):
+            raise ValueError(
+                f"Callable injection '{item.key}' provider returned an "
+                f"awaitable; it must await its own inner coroutines."
+            )
+        return self._make_entry(item, raw, None)
 
     def _resolve_error(
         self,
@@ -976,6 +1166,11 @@ class InjectionRegistry:
             if not callable(provider):
                 raise ValueError(
                     f"Callable injection '{item.key}' has no provider."
+                )
+            if item.options.get("is_async"):
+                raise ValueError(
+                    f"Callable injection '{item.key}' has an async provider; "
+                    f"resolve it with aget() or warm it with awarm()."
                 )
             return provider(**(params or {}))
 
