@@ -1096,9 +1096,10 @@ class InjectionRegistry:
                 except Exception:
                     pass
             raise ValueError(
-                f"Injection '{item.key}' provider returned an awaitable; "
-                f"a sync provider must return a value and an async provider "
-                f"must be resolved with aget()/awarm()."
+                f"Injection '{item.key}' provider returned an awaitable. "
+                f"A provider must return a plain value: resolve async "
+                f"providers with aget()/awarm(), and await any inner "
+                f"coroutines inside the provider itself."
             )
         value = self._format_output(item, raw)
         raw_text = "" if raw is None else str(raw)
@@ -1144,11 +1145,6 @@ class InjectionRegistry:
         if not callable(provider):
             raise ValueError(f"Callable injection '{item.key}' has no provider.")
         raw = await provider(**(params or {}))
-        if inspect.isawaitable(raw):
-            raise ValueError(
-                f"Callable injection '{item.key}' provider returned an "
-                f"awaitable; it must await its own inner coroutines."
-            )
         return self._make_entry(item, raw, None)
 
     def _resolve_error(
