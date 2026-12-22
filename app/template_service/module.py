@@ -124,6 +124,7 @@ class TemplateServiceModule(IModule):
             ("icon.chevron-down-10", "chevron-down-10.svg"),
             ("icon.dollar-circle", "dollar-circle.svg"),
             ("icon.briefcase", "briefcase.svg"),
+            ("icon.info-inverted", "info-inverted.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:
@@ -184,6 +185,52 @@ class TemplateServiceModule(IModule):
                 f"slot variants registered ({len(slot_variants)})",
                 tag="template",
             )
+
+        # TASK 80.8a — client-side icon payload.
+        # Fragments only: every JS component keeps its own <svg> wrapper,
+        # so stroke-width and sizing stay exactly as they are today.
+        # output="json" uses the HTML-safe escaper, so the payload is safe
+        # inside a <script> block. permanent + warm = built once at boot.
+        js_icon_keys = (
+            "icon.info-22",
+            "icon.alert-triangle",
+            "icon.info-inverted",
+            "icon.circle-check",
+            "icon.lock",
+            "icon.chat",
+            "icon.chevron-up",
+            "icon.bank-card",
+            "icon.clock",
+            "icon.dollar",
+            "icon.chart-line",
+            "icon.briefcase",
+        )
+
+        def _icon_paths() -> dict:
+            out = {}
+            for key in js_icon_keys:
+                raw = inject_service.url(key)
+                if not raw.startswith("<svg ") or not raw.endswith("</svg>"):
+                    continue
+                out[key] = raw[raw.index(">") + 1 : raw.rindex("</svg>")].strip()
+            return out
+
+        try:
+            inject_service.register(
+                "js.icon_paths",
+                "callable",
+                provider=_icon_paths,
+                output="json",
+                cache="permanent",
+                module_name="template_service",
+                tags=("js", "icons", "payload"),
+            )
+        except Exception as exc:
+            if logger:
+                logger.log(
+                    f"js icon payload registration failed: {exc}",
+                    level="WARNING", tag="template",
+                )
 
         # TASK 80.6a2 — pay provider cost at boot, not on first request.
         # Shipped icons are permanent-cached, so this reads each file once
