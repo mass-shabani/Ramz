@@ -3,11 +3,12 @@ import { defineComponent, emit } from '../_base.js';
 /* --------------------------------------------------------------
    Inline SVG icons (kept as constants to avoid repetition)
    -------------------------------------------------------------- */
+const ICON_PATHS = (window.__ramz && window.__ramz.iconPaths) || {};
 const ICONS = {
-  chat:  `<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/>`,
-  trend: `<path d="m6 15 6-6 6 6"/>`,
-  alert: `<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>`,
-  card:  `<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/>`
+  chat:  ICON_PATHS['icon.chat'] || '',
+  trend: ICON_PATHS['icon.chevron-up'] || '',
+  alert: ICON_PATHS['icon.alert-triangle'] || '',
+  card:  ICON_PATHS['icon.bank-card'] || ''
 };
 
 const ICON_WRAPPER = (path) => `

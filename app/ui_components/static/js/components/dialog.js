@@ -220,12 +220,13 @@ class RamzDialog extends HTMLElement {
     this.#refs.title.textContent = title || '';
     this.#refs.desc.innerHTML = desc || '';
 
+    const ICON_PATHS = (window.__ramz && window.__ramz.iconPaths) || {};
     const ICONS = {
-      warning: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
-      danger:  '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
-      info:    '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-      success: '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
-      lock:    '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+      warning: ICON_PATHS['icon.info-22'] || '',
+      danger:  ICON_PATHS['icon.alert-triangle'] || '',
+      info:    ICON_PATHS['icon.info-inverted'] || '',
+      success: ICON_PATHS['icon.circle-check'] || '',
+      lock:    ICON_PATHS['icon.lock'] || '',
     };
     const svgPath = ICONS[icon] || ICONS.warning;
     this.#refs.icon.innerHTML = `

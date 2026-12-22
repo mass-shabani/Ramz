@@ -3,13 +3,14 @@ import { defineComponent, emit, escapeHtml } from '../_base.js';
 /* ==========================================================================
    Icon paths
    ========================================================================== */
+const ICON_PATHS = (window.__ramz && window.__ramz.iconPaths) || {};
 const ICONS = {
-  clock: `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
-  trend: `<path d="m6 15 6-6 6 6"/>`,
-  coin:  `<path d="M12 2v20"/><path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>`,
-  chart: `<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>`,
-  chat:  `<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/>`,
-  bag:   `<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`
+  clock: ICON_PATHS['icon.clock'] || '',
+  trend: ICON_PATHS['icon.chevron-up'] || '',
+  coin:  ICON_PATHS['icon.dollar'] || '',
+  chart: ICON_PATHS['icon.chart-line'] || '',
+  chat:  ICON_PATHS['icon.chat'] || '',
+  bag:   ICON_PATHS['icon.briefcase'] || ''
 };
 
 const svgWrap = (path) => `
