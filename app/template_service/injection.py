@@ -526,6 +526,21 @@ class InjectionRegistry:
     # Cache lifecycle — startup warm-up and future refresh workers
     # ------------------------------------------------------------------
 
+    def _warm_order(self, keys: list[str]) -> list[str]:
+        """
+        Order warm targets so bundles come last, stably.
+
+        A bundle reads its sources. Warming sources first lets the bundle
+        reuse their fresh entries instead of resolving them a second time,
+        and avoids a spurious failure when a source is async and has not
+        been warmed yet. Registration order is preserved within each group.
+        """
+        def rank(key: str) -> int:
+            item = self._items.get(key)
+            return 1 if item is not None and item.kind == KIND_BUNDLE else 0
+
+        return sorted(keys, key=rank)
+
     def warm(
         self,
         keys: Iterable[str] | None = None,
@@ -539,7 +554,9 @@ class InjectionRegistry:
         when a fresh entry exists. CACHE_NONE keys are skipped because they
         cannot be cached. Never raises: failures are logged and reported.
         """
-        targets = list(self._items) if keys is None else list(keys)
+        targets = self._warm_order(
+            list(self._items) if keys is None else list(keys)
+        )
         warmed = 0
         skipped: list[str] = []
         failed: list[str] = []
@@ -767,7 +784,9 @@ class InjectionRegistry:
         without changing this contract. CACHE_NONE keys and user-scoped keys
         are skipped because neither can be pre-cached.
         """
-        targets = list(self._items) if keys is None else list(keys)
+        targets = self._warm_order(
+            list(self._items) if keys is None else list(keys)
+        )
         warmed = 0
         skipped: list[str] = []
         failed: list[str] = []
@@ -1066,6 +1085,21 @@ class InjectionRegistry:
         stat: os.stat_result | None,
     ) -> CacheEntry:
         """Precompute every output representation for a resolved raw value."""
+        # A provider must return a value, not an awaitable. Without this
+        # guard str(coroutine) is cached and, for markup output, injected
+        # unescaped forever. Closing it first avoids a RuntimeWarning.
+        if inspect.isawaitable(raw):
+            close = getattr(raw, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass
+            raise ValueError(
+                f"Injection '{item.key}' provider returned an awaitable; "
+                f"a sync provider must return a value and an async provider "
+                f"must be resolved with aget()/awarm()."
+            )
         value = self._format_output(item, raw)
         raw_text = "" if raw is None else str(raw)
         markup = value if isinstance(value, Markup) else Markup(value)
