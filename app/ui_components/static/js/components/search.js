@@ -105,11 +105,7 @@ class RamzSearch extends HTMLElement {
     this.innerHTML = `
       <!-- Desktop: inline input + attached dropdown -->
       <div class="search">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="m20 20-3.2-3.2"/>
-        </svg>
+        ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.search-2']) || ''}
 
         <input type="text" class="search-input"
                placeholder="Search markets, coins, alerts..."

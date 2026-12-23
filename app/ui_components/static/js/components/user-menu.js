@@ -101,10 +101,7 @@ class RamzUserMenu extends HTMLElement {
                 aria-expanded="false">
           <span class="avatar avatar--indigo">${initials}</span>
           <span class="user-name">${name}</span>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m6 9 6 6 6-6"/>
-          </svg>
+          ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.chev']) || ''}
         </button>
 
         <div class="dropdown user-menu" role="menu">
@@ -117,20 +114,12 @@ class RamzUserMenu extends HTMLElement {
           </div>
 
           <a class="um-item" href="/profile">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="8" r="3.6"/>
-              <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
-            </svg>
+            ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.user']) || ''}
             My Profile
           </a>
 
           <a class="um-item" href="/settings/account">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.9 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4 13.9H4a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5.3 7.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10.9 4V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>
-            </svg>
+            ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.gear']) || ''}
             Account Settings
             <span class="kbd">⌘,</span>
           </a>
@@ -138,33 +127,19 @@ class RamzUserMenu extends HTMLElement {
           ${this._renderExtraLinks()}
 
           <a class="um-item" href="#">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="3"/>
-              <path d="M2 10h20"/>
-            </svg>
+            ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.bank-card']) || ''}
             Billing &amp; Plans
           </a>
 
           <a class="um-item" href="#">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.3"/>
-              <path d="M12 17h.01"/>
-            </svg>
+            ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.help']) || ''}
             Help &amp; Support
           </a>
 
           <div class="um-divider"></div>
 
           <a class="um-item logout" href="${logoutUrl}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/>
-              <path d="M16 17l5-5-5-5"/>
-              <path d="M21 12H9"/>
-            </svg>
+            ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.logout']) || ''}
             Log Out
           </a>
         </div>
