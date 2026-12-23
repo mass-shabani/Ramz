@@ -1,6 +1,6 @@
 {
   "name": "user_panel",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "enabled": true,
   "entrypoint": "UserPanelModule",
   "description": "User panel with Lit-based dashboard, sidebar and topbar components.",
@@ -8,6 +8,7 @@
     "core_logger",
     "http_api",
     "template_service",
+    "inject_service",
     "menu_manager",
     "asset_service",
     "component_service",

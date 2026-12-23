@@ -252,7 +252,7 @@ class CryptoCoinsModule(IModule):
                 if inject_service:
                     try:
                         inject_service.register(
-                            "icon.coin_settings",
+                            "coins.icon.settings",
                             "inline",
                             content=settings_icon,
                             output="markup",
@@ -260,12 +260,12 @@ class CryptoCoinsModule(IModule):
                             tags=("icon", "svg"),
                         )
                         settings_icon = inject_service.get(
-                            "icon.coin_settings"
+                            "coins.icon.settings"
                         )
                     except Exception as exc:
                         if logger:
                             logger.log(
-                                f"icon.coin_settings registration "
+                                f"coins.icon.settings registration "
                                 f"failed: {exc}",
                                 level="WARNING", tag="crypto_coins",
                             )
