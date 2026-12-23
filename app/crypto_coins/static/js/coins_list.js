@@ -39,16 +39,8 @@
   const HANDLER_KEY_REFRESH = '__cryptoCoinsRefreshHandler';
   const STATE_KEY           = '__cryptoCoinsState';
 
-  const UP_SVG = (
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ' +
-    'style="width:10px;height:10px;"><path d="m6 15 6-6 6 6"/></svg>'
-  );
-  const DOWN_SVG = (
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ' +
-    'style="width:10px;height:10px;"><path d="m6 9 6 6 6-6"/></svg>'
-  );
+  const UP_SVG = (window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.chevron-up-10']) || '';
+  const DOWN_SVG = (window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.chevron-down-10']) || '';
 
   /* ---------------- State (window-persisted) ---------------- */
   if (!window[STATE_KEY]) {

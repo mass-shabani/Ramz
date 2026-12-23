@@ -204,10 +204,7 @@ class CoinWatchlist extends HTMLElement {
       btn.setAttribute('data-action', 'add');
       btn.setAttribute('slot', 'header-actions');
       btn.innerHTML = `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.2" stroke-linecap="round">
-          <path d="M12 5v14M5 12h14"/>
-        </svg>
+        ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.plus']) || ''}
         ${escapeHtml(addLabel)}
       `;
       card.appendChild(btn);

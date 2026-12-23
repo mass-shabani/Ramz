@@ -227,6 +227,8 @@ class TemplateServiceModule(IModule):
             "icon.gear",
             "icon.shield",
             "icon.chevron-down",
+            "icon.chevron-up-10",
+            "icon.chevron-down-10",
         )
 
         def _icon_paths() -> dict:
@@ -252,6 +254,35 @@ class TemplateServiceModule(IModule):
             if logger:
                 logger.log(
                     f"js icon payload registration failed: {exc}",
+                    level="WARNING", tag="template",
+                )
+
+        # TASK 80.8d — full-SVG payload for Pattern A sites.
+        # Fragments (js.icon_paths) serve wrapper-based consumers.
+        # Full markup (js.icons) serves sites that embed the entire <svg>.
+        def _icons_full() -> dict:
+            out = {}
+            for key in js_icon_keys:
+                raw = inject_service.url(key)
+                if not raw.startswith("<svg ") or not raw.endswith("</svg>"):
+                    continue
+                out[key] = raw
+            return out
+
+        try:
+            inject_service.register(
+                "js.icons",
+                "callable",
+                provider=_icons_full,
+                output="json",
+                cache="permanent",
+                module_name="template_service",
+                tags=("js", "icons", "payload"),
+            )
+        except Exception as exc:
+            if logger:
+                logger.log(
+                    f"js full-icon payload registration failed: {exc}",
                     level="WARNING", tag="template",
                 )
 

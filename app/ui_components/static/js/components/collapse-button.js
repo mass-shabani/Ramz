@@ -50,11 +50,7 @@ class RamzCollapseBtn extends HTMLElement {
     this.innerHTML = `
       <div class="sidebar-footer">
         <button class="collapse-btn" type="button" aria-label="${label}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 17l-5-5 5-5"/>
-            <path d="M18 17l-5-5 5-5"/>
-          </svg>
+          ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.chevrons-left']) || ''}
           <span class="collapse-text">${label}</span>
         </button>
       </div>

@@ -171,12 +171,7 @@ class ContentContainer extends HTMLElement {
         </div>
 
         <div class="content-error" role="alert">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"/>
-            <path d="M12 8v5"/>
-            <path d="M12 16h.01"/>
-          </svg>
+          ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.info-18']) || ''}
           <div class="content-error-text">
             <strong>Failed to load content</strong>
             <span>Please check your connection and try again.</span>

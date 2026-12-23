@@ -32,12 +32,7 @@ class RamzBrand extends HTMLElement {
     this.innerHTML = `
       <div class="brand">
         <div class="brand-logo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2 3 7v10l9 5 9-5V7z"/>
-            <path d="M12 22V12"/>
-            <path d="m3 7 9 5 9-5"/>
-          </svg>
+          ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.box']) || ''}
         </div>
         <div class="brand-text">
           <span class="brand-name">${name}</span>

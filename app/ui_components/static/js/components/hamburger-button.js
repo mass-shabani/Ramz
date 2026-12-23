@@ -32,12 +32,7 @@ class RamzHamburgerBtn extends HTMLElement {
   _render() {
     this.innerHTML = `
       <button class="hamburger-btn" type="button" aria-label="Open menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 7h16"/>
-          <path d="M4 12h10"/>
-          <path d="M4 17h16"/>
-        </svg>
+        ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.menu']) || ''}
       </button>
     `;
   }
