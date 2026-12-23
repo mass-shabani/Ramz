@@ -198,6 +198,40 @@ class TemplateServiceModule(IModule):
                 tag="template",
             )
 
+        # TASK 80.8i — fragment variants for templates whose <svg> wrapper
+        # must keep page-specific attributes (e.g. an id used as a JS hook).
+        # Derived at startup from the base file, so the shape lives in one
+        # place. Same freeze-at-startup contract as slot variants.
+        frag_variants = (
+            ("icon.eye-frag", "icon.eye"),
+        )
+        for frag_key, base_key in frag_variants:
+            try:
+                base_svg = inject_service.url(base_key)
+                if not base_svg.startswith("<svg ") or not base_svg.endswith("</svg>"):
+                    raise ValueError(f"base '{base_key}' is not an SVG")
+                inject_service.register(
+                    frag_key,
+                    "inline",
+                    content=base_svg[
+                        base_svg.index(">") + 1 : base_svg.rindex("</svg>")
+                    ].strip(),
+                    output="markup",
+                    module_name="template_service",
+                    tags=("icon", "svg", "fragment"),
+                )
+            except Exception as exc:
+                if logger:
+                    logger.log(
+                        f"fragment variant failed: {frag_key}: {exc}",
+                        level="WARNING", tag="template",
+                    )
+        if logger:
+            logger.log(
+                f"fragment variants registered ({len(frag_variants)})",
+                tag="template",
+            )
+
         # TASK 80.8a — client-side icon payload.
         # Fragments only: every JS component keeps its own <svg> wrapper,
         # so stroke-width and sizing stay exactly as they are today.

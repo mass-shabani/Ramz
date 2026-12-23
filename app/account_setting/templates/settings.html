@@ -245,23 +245,16 @@
     const container = document.querySelector('content-container');
     if (!container) return;
 
-    const iconPath = type === 'success'
-      ? '<path d="M20 6 9 17l-5-5"/>'
-      : type === 'warn'
-      ? '<path d="M12 8v4"/><path d="M12 16h.01"/>'
-      : '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/>';
-
-    const strokeWidth = type === 'success' ? '3' : '2';
+    const FLASH_ICONS = (window.__ramz && window.__ramz.icons) || {};
+    const flashIcon = type === 'success' ? (FLASH_ICONS['icon.check-bold'] || '')
+                    : type === 'warn'    ? (FLASH_ICONS['icon.bang'] || '')
+                    :                      (FLASH_ICONS['icon.info'] || '');
 
     const div = document.createElement('div');
     div.className = `settings-flash ${type}`;
     div.innerHTML = `
       <span class="settings-flash-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="${strokeWidth}"
-             stroke-linecap="round" stroke-linejoin="round">
-          ${iconPath}
-        </svg>
+        ${flashIcon}
       </span>
       <div class="settings-flash-body">
         <strong></strong>
