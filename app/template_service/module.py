@@ -134,6 +134,9 @@ class TemplateServiceModule(IModule):
             ("icon.chevrons-left", "chevrons-left.svg"),
             ("icon.search-2", "search-2.svg"),
             ("icon.chev", "chev.svg"),
+            ("icon.eye", "eye.svg"),
+            ("icon.eye-off", "eye-off.svg"),
+            ("icon.bang", "bang.svg"),
         )
         for icon_key, icon_file in shared_icons:
             try:
@@ -231,6 +234,11 @@ class TemplateServiceModule(IModule):
             "icon.chevron-up-10",
             "icon.chevron-down-10",
             "icon.chev",
+            "icon.eye",
+            "icon.eye-off",
+            "icon.bang",
+            "icon.check-bold",
+            "icon.info",
         )
 
         def _icon_paths() -> dict:

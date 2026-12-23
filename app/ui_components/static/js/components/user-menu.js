@@ -179,11 +179,7 @@ class RamzUserMenu extends HTMLElement {
 
   _renderFeatureIcon(icon) {
     if (!icon) {
-      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round"
-                   stroke-linejoin="round">
-                <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6z"/>
-              </svg>`;
+      return (window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.shield']) || '';
     }
     const trimmed = String(icon).trim();
     if (trimmed.startsWith('<')) {
