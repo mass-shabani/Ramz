@@ -1,6 +1,6 @@
 {
   "name": "template_service",
-  "version": "1.20.0",
+  "version": "1.20.1",
   "entrypoint": "TemplateServiceModule",
   "description": "Provides Jinja2 templating, theme management, static assets, menu registry, and named content injection.",
   "requires": ["core_logger", "http_api"],

@@ -127,11 +127,7 @@ class RamzSearch extends HTMLElement {
 
       <!-- Mobile: trigger button -->
       <button class="search-btn" type="button" aria-label="Open search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="m20 20-3.2-3.2"/>
-        </svg>
+        ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.search-2']) || ''}
       </button>
 
       <!-- Mobile: full-screen modal -->
@@ -139,11 +135,7 @@ class RamzSearch extends HTMLElement {
         <div class="search-modal-backdrop" data-action="close-mobile"></div>
         <div class="search-panel">
           <div class="search-panel-input">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round">
-              <circle cx="11" cy="11" r="7"/>
-              <path d="m20 20-3.2-3.2"/>
-            </svg>
+            ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.search-2']) || ''}
             <input type="text" class="search-input-mobile"
                    placeholder="Search coins, alerts, models..."
                    autocomplete="off"
@@ -218,11 +210,7 @@ class RamzSearch extends HTMLElement {
           ${sub}
         </div>
         <span class="row-arrow">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round"
-               stroke-linejoin="round">
-            <path d="M5 12h14M13 6l6 6-6 6"/>
-          </svg>
+          ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.row-arrow-16']) || ''}
         </span>
       </div>
     `;
@@ -244,12 +232,7 @@ class RamzSearch extends HTMLElement {
   _renderEmptyHtml() {
     return `
       <div class="search-empty show">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="m20 20-3.2-3.2"/>
-          <path d="M9 9h4"/>
-        </svg>
+        ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.search-empty']) || ''}
         No results found. Try a different search term.
       </div>
     `;

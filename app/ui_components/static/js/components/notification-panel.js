@@ -127,11 +127,7 @@ class RamzNotifications extends HTMLElement {
                 aria-label="Notifications"
                 aria-haspopup="true"
                 aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8.5a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5z"/>
-            <path d="M10.3 20a2 2 0 0 0 3.4 0"/>
-          </svg>
+          ${(window.__ramz && window.__ramz.icons && window.__ramz.icons['icon.bell']) || ''}
           <span class="dot" hidden></span>
         </button>
 
