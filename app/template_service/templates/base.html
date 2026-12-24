@@ -30,9 +30,8 @@
     {% else %}
     window.__ramz.extensions = {};
     {% endif %}
-    window.__ramz.iconPaths = {{ inject('js.icon_paths') or '{}' }} || {};
-    window.__ramz.icons = {{ inject('js.icons') or '{}' }} || {};
     </script>
+    <script src="/ramz-icons.v{{ inject('template_service.app.version') }}.js"></script>
 
     {% block head_extra %}{% endblock %}
 </head>

@@ -90,7 +90,7 @@ no React).
 
 ## Related documentation (outside `docs/`)
 
-- `task-prompt.v3.0.md` — general rules for AI-assisted task execution.
+- `task-prompt.v4.0.md` — general rules for AI-assisted task execution.
 - `db_scripts/*.sql` — schema and seed scripts (source of truth).
 - `app_settings.json` — module load order, database config, FastAPI config.
-- `Ramz-crypto-roadmap-*.md` — project roadmap and phase status (current: v2.0, Phase 3 complete).
+- `Ramz-crypto-roadmap-*.md` — project roadmap and phase status (current: v2.0, Phase 80 complete).

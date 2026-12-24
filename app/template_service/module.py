@@ -6,6 +6,8 @@ from pathlib import Path
 from massir.core.interfaces import IModule, ModuleContext
 from massir.core.hook_types import SystemHook
 from .manager import TemplateManager, MenuManager, AssetService
+import json
+
 from .injection import InjectionRegistry
 
 
@@ -330,6 +332,20 @@ class TemplateServiceModule(IModule):
                     level="WARNING", tag="template",
                 )
 
+        # TASK 80.10c — version for cache busting
+        manifest_path = module_dir / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        app_version = manifest["version"].replace(".", "_")
+        inject_service.register(
+            "template_service.app.version",
+            "inline",
+            content=app_version,
+            output="text",
+            cache="permanent",
+            module_name="template_service",
+            tags=("version",),
+        )
+
         # TASK 80.6a2 — pay provider cost at boot, not on first request.
         # Shipped icons are permanent-cached, so this reads each file once
         # for the whole process lifetime.
@@ -347,6 +363,33 @@ class TemplateServiceModule(IModule):
                 logger.log("http_api not available, cannot start template_service", 
                               level="ERROR", tag="template")
             return
+
+        # TASK 80.10c — payload endpoint
+        @http_api.get("/ramz-icons.v{version}.js")
+        async def ramz_icons_js(version: str):
+            if version != app_version:
+                return http_api.PlainTextResponse("Not found", status_code=404)
+
+            icons = str(inject_service.get("js.icons"))
+            paths = str(inject_service.get("js.icon_paths"))
+
+            js = f"""
+window.__ramz = window.__ramz || {{}};
+window.__ramz.icons = {icons};
+window.__ramz.iconPaths = {paths};
+"""
+
+            return http_api.PlainTextResponse(
+                content=js,
+                media_type="application/javascript",
+                headers={"Cache-Control": "public, max-age=31536000, immutable"},
+            )
+
+        if logger:
+            logger.log(
+                f"payload endpoint registered: /ramz-icons.v{app_version}.js",
+                level="INFO", tag="template",
+            )
 
         static_dir = module_dir / "static"
 

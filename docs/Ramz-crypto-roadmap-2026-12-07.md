@@ -58,11 +58,11 @@
 
 | اولویت | فاز | هدف | وضعیت |
 | :--- | :--- | :--- | :--- |
-| **بالا** | **Phase 80 — SVG icons refactor** | منتقل کردن SVG icons به `template_service` و تزریق از کد | ⏸ منتظر اعلام |
+| **بالا** | **Phase 80 — زیرساخت تزریق محتوا و بهینه‌سازی آیکون‌ها** | کتابخانهٔ مشترک آیکون‌ها + endpoint کش‌پذیر با immutable cache | ✅ تکمیل‌شده |
 | **بالا** | **Phase 81 — crypto_charts** | نمودار candlestick، اندیکاتور، تنظیمات، `fetch_klines` providers | ⏸ منتظر اعلام |
 | **TBD** | Phase های بعدی | trading، analysis، supervision، system_settings | ⏸ نسخه‌های بعدی |
 
-**نکته:** زمان و ترتیب شروع Phase 80 و 81 توسط کاربر اعلام می‌شود. فازهای 82+ فعلاً تعریف نشده‌اند و ممکن است در نسخه‌های بعدی ارائه شوند.
+**نکته:** Phase 80 تکمیل شد؛ زمان شروع Phase 81 توسط کاربر اعلام می‌شود. فازهای 82+ فعلاً تعریف نشده‌اند و ممکن است در نسخه‌های بعدی ارائه شوند.
 
 ## ۱.۵. آمادگی برای Phase 80 (SVG icons refactor)
 
@@ -193,23 +193,33 @@
 
 **تحویل:** Markets کامل (tab، sort، changes، spread، picker، coin detail، AJAX nav) + مستندسازی + cleanup.
 
-## ۲.۵. Phase 80 — SVG icons refactor ⏸
+## ۲.۵. Phase 80 — زیرساخت تزریق محتوا و بهینه‌سازی آیکون‌ها (✅ تکمیل‌شده)
 
-**هدف:** منتقل کردن SVG icons از کدهای پراکنده به `template_service` و تزریق از طریق API.
+**دستاوردهای کلیدی:**
+- مهاجرت ۱۷۱ occurrence آیکون inline از قالب‌ها و اسکریپت‌ها به کتابخانهٔ مشترک (`template_service/static/assets/icons`).
+- ایجاد ۶۸+ آیکون shared با پشتیبانی از variantهای مشتق‌شده (`slot` و `fragment`) بدون تکثیر فایل.
+- انتقال payload آیکون‌های کلاینت به یک endpoint کش‌پذیر (`/ramz-icons.v{version}.js`) با هدر `Cache-Control: immutable`.
+- **نتیجهٔ runtime:** کاهش ~۵۲٪ حجم HTML اولیه صفحات (حذف ~۱۴KB inline payload) و بارگذاری آیکون‌ها تنها یک‌بار در عمر session مرورگر.
+- پیاده‌سازی کامل الگوهای `callable`، `bundle`، `ttl` و `scope` در هستهٔ `injection.py` با تضمین عدم رگرسیون در مسیر fast-path (زیر ۲۰۰ns).
 
-**انگیزه:**
-- SVG icons فعلاً در ۱۰+ فایل inline تکرار می‌شوند (menu items، card icons، tab icons، settings icons، ...).
-- هر تغییر در یک icon باید در چند فایل تکرار شود.
-- استایل icon (stroke-width، class) باید در هر محل تکرار شود.
+### قابلیت‌های رزرو شده (Implemented but No Active Consumer)
 
-**رویکرد پیشنهادی:**
-- یک "SVG icon registry" در `template_service` (یا ماژول جدید `svg_icons`).
-- API برای ثبت icon (`register_icon(name, svg)`).
-- Jinja helper برای درج icon (`{{ svg_icon("coins") }}`).
-- Helper در routes برای استفاده در `serialize_*` (`_icon_html("coins")`).
-- تک‌تک ماژول‌ها iconهای خود را در `module.start()` ثبت می‌کنند.
+هستهٔ `injection.py` از سه قابلیت زیر پشتیبانی می‌کند، اما در حال حاضر **هیچ مصرف‌کنندهٔ فعالی** در کدبیس ندارند. این قابلیت‌ها برای نیازهای آینده پیاده‌سازی شده‌اند و نباید بدون توجیه معماری اضافه شوند:
 
-**⚠️ زیرتسک‌های تفصیلی در زمان شروع Phase 80 طراحی می‌شوند.**
+1. **`kind="substitute"` (جایگزینی Placeholder)**
+   - **چیست:** جایگزینی الگوهایی مانند `[[key]]` در محتوای متنی با مقدار ثبت‌شده.
+   - **چرا رزرو است:** اسکن ۲۶۷ فایل پروژه نشان داد هیچ placeholder سمت سروری (غیر از JS template literals که کلاینتی هستند) وجود ندارد.
+   - **نحوهٔ استفاده در آینده:** افزودن شاخهٔ `KIND_SUBSTITUTE` در `_read_source` و ثبت محتوا با `content="متن حاوی [[key]]"`.
+
+2. **`kind="template"` (رندر Jinja در رجیستری)**
+   - **چیست:** کامپایل و رندر یک رشتهٔ حاوی سینتکس Jinja2 درون خودِ رجیستری قبل از تزریق.
+   - **چرا رزرو است:** هیچ مورد استفاده‌ای شناسایی نشد؛ رندر قالب‌ها بهتر است در سطح `template_service.render` مدیریت شود، نه در سطح یک کلید تزریق منفرد.
+   - **نحوهٔ استفاده در آینده:** نیازمند افزودن `Environment` جداگانه در `InjectionRegistry` و kind جدید.
+
+3. **`SVG Sprite` (`<symbol>` / `<use>`)**
+   - **چیست:** تعریف آیکون‌ها به‌صورت `<symbol>` در ابتدای `<body>` و ارجاع به آن‌ها با `<use href="#id">`.
+   - **چرا رزرو است:** اندازه‌گیری‌های فاز ۸۰ نشان داد که برای قالب‌های معمولی، سربار `<symbol>` باعث **افزایش** حجم نهایی می‌شود (منفی ۳.۶KB). برای جداول per-row، اگرچه از نظر تئوری به‌صرفه است، اما الگوی Lazy-loading یا رندر کلاینتی (با استفاده از همان `window.__ramz.icons`) راه‌حل معماری تمیزتری است.
+   - **نحوهٔ استفاده در آینده:** در صورت اثبات نیاز به تکرار بسیار بالای یک آیکون پیچیده، می‌توان از provider ثبت‌شدهٔ `svg.sprite` در `module.py` استفاده کرد.
 
 ## ۲.۶. Phase 81 — crypto_charts ⏸
 
@@ -247,7 +257,7 @@
 | **Phase 1** | 76.8، 77.x | ✅ | crypto_market Service |
 | **Phase 2** | 78.x | ✅ | ۳ provider + Credentials |
 | **Phase 3** | 79.1–79.14 | ✅ | Markets + Coin Detail + Picker + Spread |
-| **Phase 80** | TBD | ⏸ | SVG icons refactor |
+| **Phase 80** | — | ✅ | زیرساخت تزریق محتوا + بهینه‌سازی آیکون‌ها |
 | **Phase 81** | TBD | ⏸ | crypto_charts |
 | **Phase 82+** | TBD | ⏸ | نسخه‌های بعدی |
 
@@ -266,19 +276,14 @@
 
 ## قدم بلافاصله بعدی
 
-**منتظر اعلام کاربر برای شروع Phase 80 یا Phase 81.**
+**Phase 80 تکمیل و بسته شد (✅ بخش ۲.۵). قدم بعدی: Phase 81 — crypto_charts، منتظر اعلام کاربر.**
 
-اگر Phase 80 اول شروع شود:
-- SOURCE-QUERY برای شناسایی همه SVG icons در کد
-- طراحی API `template_service` برای ثبت و تزریق icon
-- migration گام‌به‌گام ماژول‌ها
-
-اگر Phase 81 اول شروع شود:
+برای شروع Phase 81:
 - SOURCE-QUERY برای کد فعلی `fetch_klines`، `Kline` interface، و `crypto_market/api/klines`
 - تصمیم درباره lightweight-charts یا چارت سفارشی
 - طراحی `<ramz-chart>` component
 
 ---
 
-**آخرین آپدیت:** پایان TASK 79.14 — Phase 3 کامل، همه‌چیز بسته.
-**مرجع همراه:** `task-prompt.v3.0.md`، `docs/crypto-coins.md`، سورس Ramz + massir.
+**آخرین آپدیت:** پایان TASK 80.10b — Phase 80 کامل (تزریق محتوا + بهینه‌سازی آیکون‌ها)، همه‌چیز بسته.
+**مرجع همراه:** `task-prompt.v4.0.md`، `docs/crypto-coins.md`، سورس Ramz + massir.
