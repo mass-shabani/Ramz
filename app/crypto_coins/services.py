@@ -1,8 +1,8 @@
 """
 services — CoinsService (public API of crypto_coins module).
 
-Thin wrapper over `crypto_market_service`. Reasons to wrap rather than
-have routes call `crypto_market_service` directly:
+Thin wrapper over `markets_service`. Reasons to wrap rather than
+have routes call `markets_service` directly:
 
     1. Future-proofing. When crypto_coins needs to add its own logic
        (favorites decoration, display-currency conversion, user-pref
@@ -17,15 +17,15 @@ adds favorite decoration. TASK 79.3 adds display-currency helpers.
 
 Design constraints
 ------------------
-    • Methods are async (crypto_market_service is async).
+    • Methods are async (markets_service is async).
     • Returns raw `CoinData` dataclasses (not dicts). Serialization is
       routes' responsibility — the service does not know about JSON
       or Jinja; it serves domain objects.
-    • No caching here. crypto_market_service owns the snapshot.
+    • No caching here. markets_service owns the snapshot.
 """
 from typing import Optional
 
-from app.crypto_market.market_data.types import CoinData
+from app.markets.market_data.types import CoinData
 
 
 class CoinsService:
@@ -81,7 +81,7 @@ class CoinsService:
 
     async def refresh_now(self, force: bool = False) -> bool:
         """
-        Trigger an immediate poll cycle (via crypto_market).
+        Trigger an immediate poll cycle (via markets).
 
         Returns True if a cycle ran, False if debounced.
         """

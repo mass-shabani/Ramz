@@ -3,7 +3,7 @@ crypto_coins Module
 
 Crypto coins page module. Provides:
 
-    • CoinsService (JSON API wrapper over crypto_market_service).
+    • CoinsService (JSON API wrapper over markets_service).
     • /crypto/coins/partials/list — HTML shell for the coin list
       (consumed by user_panel's content-container).
     • /crypto/coins/api/list — JSON for <ramz-table>.
@@ -24,7 +24,7 @@ Internal structure:
 Startup sequence
 ----------------
     start():
-        1. Resolve crypto_market_service, app_db_service,
+        1. Resolve markets_service, app_db_service,
            http_api, template_service from context.
         2. Instantiate CoinsService + UserPreferenceRepository.
         3. Register `crypto_coins_service` in context.services.
@@ -65,7 +65,7 @@ class CryptoCoinsModule(IModule):
             )
 
         # --- 1. Resolve prerequisites -------------------------
-        market_service    = context.services.get("crypto_market_service")
+        market_service    = context.services.get("markets_service")
         db_service        = context.services.get("app_db_service")
         http_api          = context.services.get("http_api")
         template_service  = context.services.get("template_service")
@@ -76,7 +76,7 @@ class CryptoCoinsModule(IModule):
         if not market_service:
             if logger:
                 logger.log(
-                    "crypto_market_service not available — "
+                    "markets_service not available — "
                     "CoinsService NOT registered",
                     level="ERROR", tag="crypto_coins",
                 )
@@ -151,7 +151,7 @@ class CryptoCoinsModule(IModule):
                     "/panel/dashboard",
                     "/static/crypto_coins/js/top-coins-widget.js",
                 )
-                # Presence heartbeat — keeps crypto_market poller
+                # Presence heartbeat — keeps markets poller
                 # alive while a coins partial is open. Registered
                 # for both partial URLs; presence.js is idempotent
                 # so double-loading across navigation is safe.
@@ -274,7 +274,7 @@ class CryptoCoinsModule(IModule):
                 # sidebar to the account settings page (group
                 # "Crypto Settings"). The URL uses the
                 # /settings/crypto/coins/ convention so it aligns
-                # with crypto_providers.
+                # with providers.
                 component_service.register_extension(
                     point="ui.account_setting.sections",
                     data={

@@ -47,11 +47,11 @@ Currency preference is read from UserPreferenceRepository; default
 from typing import Any, Optional
 from html import escape as _html_escape
 
-from app.crypto_market.market_data.types import CoinData
+from app.markets.market_data.types import CoinData
 
 
 # ------------------------------------------------------------------
-# Auth helpers (mirror crypto_providers/routes.py — no cross-module
+# Auth helpers (mirror providers/routes.py — no cross-module
 # import of private helpers, copy is the authorized pattern)
 # ------------------------------------------------------------------
 async def _ensure_authenticated(request, db_service, logger):
@@ -1656,7 +1656,7 @@ def register_routes(
             )
 
         # Content-Type aware body parsing (multipart form OR JSON).
-        # Mirrors crypto_providers/routes.py::_parse_body, but local
+        # Mirrors providers/routes.py::_parse_body, but local
         # to crypto_coins to keep modules independent.
         content_type = (
             request.headers.get("content-type") or ""
@@ -2320,7 +2320,7 @@ def register_routes(
     # Both URLs route to the same handler. The second one is the
     # canonical URL for the account_settings extension (TASK 79.7.4b)
     # and follows the /settings/crypto/... convention of
-    # crypto_providers. The first is kept for backward compatibility
+    # providers. The first is kept for backward compatibility
     # (existing bookmarks, presence heartbeat registration from 79.8,
     # and any client that hard-coded the old path).
     @http_api.post(

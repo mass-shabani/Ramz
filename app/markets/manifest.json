@@ -1,0 +1,17 @@
+{
+  "name": "markets",
+  "version": "1.0.1",
+  "enabled": true,
+  "entrypoint": "MarketsModule",
+  "description": "Crypto market data layer. Provides provider interface, aggregation, presence tracking, background poller, JSON API routes, and a public service for consuming modules. No UI pages.",
+  "requires": [
+    "core_logger",
+    "core_config",
+    "app_db_service",
+    "http_api"
+  ],
+  "provides": [
+    "markets_service",
+    "markets_symbol_map_repository"
+  ]
+}
