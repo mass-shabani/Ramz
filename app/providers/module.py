@@ -67,6 +67,37 @@ from .repositories.credential_repository import CredentialRepository
 from .services import CredentialService
 
 
+def _config_get(config, new_key: str, old_key: str, default=None):
+    """
+    Config lookup with legacy-key fallback (TASK 81.4).
+
+    Contract:
+      1. `new_key` (providers.*) wins when present.
+      2. If `new_key` is ABSENT, `old_key` (crypto_providers.*) is
+         read instead.
+      3. If both are absent, `default` is returned.
+
+    Fallback happens ONLY on key absence — an explicit value (including
+    an explicit empty string) in `new_key` is used as-is and never
+    falls through to `old_key`. Callers apply their own coercion /
+    defaulting to the returned value, exactly as before.
+    """
+    if not config:
+        return default
+    try:
+        value = config.get(new_key, None)
+    except Exception:
+        value = None
+    if value is None:
+        try:
+            value = config.get(old_key, None)
+        except Exception:
+            value = None
+    if value is None:
+        return default
+    return value
+
+
 class ProvidersModule(IModule):
     """
     providers module — data providers + credentials.
@@ -312,13 +343,18 @@ class ProvidersModule(IModule):
                 cache_ttl = 60.0
                 if config:
                     source_name = str(
-                        config.get(
-                            "crypto_providers.fx.source", "mock"
+                        _config_get(
+                            config,
+                            "providers.fx.source",
+                            "crypto_providers.fx.source",
                         ) or "mock"
                     ).strip().lower()
                     try:
-                        cache_ttl = float(config.get(
-                            "crypto_providers.fx.cache_ttl", 60.0
+                        cache_ttl = float(_config_get(
+                            config,
+                            "providers.fx.cache_ttl",
+                            "crypto_providers.fx.cache_ttl",
+                            60.0,
                         ))
                     except (TypeError, ValueError):
                         cache_ttl = 60.0
@@ -327,12 +363,15 @@ class ProvidersModule(IModule):
                     api_key = ""
                     nav_timeout = 7.0
                     if config:
-                        api_key = str(config.get(
+                        api_key = str(_config_get(
+                            config,
+                            "providers.fx.sources.navasan.api_key",
                             "crypto_providers.fx.sources.navasan.api_key",
-                            "",
                         ) or "")
                         try:
-                            nav_timeout = float(config.get(
+                            nav_timeout = float(_config_get(
+                                config,
+                                "providers.fx.sources.navasan.timeout",
                                 "crypto_providers.fx.sources.navasan.timeout",
                                 7.0,
                             ))
@@ -347,11 +386,19 @@ class ProvidersModule(IModule):
                     # Default: mock
                     mock_rates: dict = {}
                     if config:
-                        for ccy, conf_key in (
-                            ("USD", "crypto_providers.fx.sources.mock.usd_rls"),
-                            ("EUR", "crypto_providers.fx.sources.mock.eur_rls"),
+                        for ccy, new_key, old_key in (
+                            (
+                                "USD",
+                                "providers.fx.sources.mock.usd_rls",
+                                "crypto_providers.fx.sources.mock.usd_rls",
+                            ),
+                            (
+                                "EUR",
+                                "providers.fx.sources.mock.eur_rls",
+                                "crypto_providers.fx.sources.mock.eur_rls",
+                            ),
                         ):
-                            value = config.get(conf_key, None)
+                            value = _config_get(config, new_key, old_key)
                             if value is not None:
                                 mock_rates[ccy] = value
                     fx_source = MockFxSource(
@@ -450,7 +497,7 @@ class ProvidersModule(IModule):
                         "id":       "crypto-providers",
                         "label":    "Crypto Connections",
                         "endpoint": (
-                            "/settings/crypto/providers/partials/"
+                            "/settings/providers/partials/"
                             "overview"
                         ),
                         "icon": (

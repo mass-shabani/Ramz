@@ -1,7 +1,7 @@
 {# ==========================================================================
    Nobitex — Credentials form
    Loaded into <content-container> from overview.html "Configure" button.
-   Endpoint: POST /settings/crypto/providers/partials/nobitex
+   Endpoint: POST /settings/providers/partials/nobitex
    ========================================================================== #}
 
 <div style="display: flex; flex-direction: column; gap: 20px;">
@@ -10,7 +10,7 @@
   <div>
     <button type="button"
             class="btn-ghost"
-            onclick="document.querySelector('content-container').load('/settings/crypto/providers/partials/overview');">
+            onclick="document.querySelector('content-container').load('/settings/providers/partials/overview');">
             {{ inject('icon.arrow-left-16') }}
       Back to providers
     </button>
@@ -37,7 +37,7 @@
     {% endif %}
 
     <form method="post"
-          action="/settings/crypto/providers/save"
+          action="/settings/providers/save"
           data-ajax="true"
           data-require-password="true"
           data-clear-on-success="true">
@@ -152,7 +152,7 @@
     </p>
 
     <form method="post"
-          action="/settings/crypto/providers/test"
+          action="/settings/providers/test"
           data-ajax="true"
           data-require-password="true">
 
@@ -190,7 +190,7 @@
     </p>
 
     <form method="post"
-          action="/settings/crypto/providers/delete"
+          action="/settings/providers/delete"
           data-ajax="true"
           data-require-password="true"
           data-extra-warning="This action cannot be undone. All stored API keys for {{ provider_name }} will be permanently deleted from the server.">

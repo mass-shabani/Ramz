@@ -27,7 +27,7 @@
  *       If the new URL is NOT a coins partial → stop heartbeat.
  *
  *   • On beforeunload / pagehide:
- *       sendLeaveBeacon() — POST /crypto/presence/leave with
+ *       sendLeaveBeacon() — POST /markets/presence/leave with
  *       navigator.sendBeacon, so the poller can idle immediately
  *       instead of waiting for the 90s TTL.
  *
@@ -82,7 +82,7 @@
   /* Heartbeat                                                    */
   /* ------------------------------------------------------------ */
   function sendHeartbeat() {
-    fetch('/crypto/presence/heartbeat', {
+    fetch('/markets/presence/heartbeat', {
       method: 'POST',
       headers: {
         'Content-Type':     'application/json',
@@ -125,12 +125,12 @@
         const blob = new Blob([payload], {
           type: 'application/json',
         });
-        navigator.sendBeacon('/crypto/presence/leave', blob);
+        navigator.sendBeacon('/markets/presence/leave', blob);
       } else {
         // Fallback: keepalive fetch (supported in all modern
         // browsers; may be dropped in very old ones, but the 90s
         // TTL catches that case).
-        fetch('/crypto/presence/leave', {
+        fetch('/markets/presence/leave', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

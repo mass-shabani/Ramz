@@ -1,22 +1,31 @@
 """
 routes — JSON API of the markets module.
 
-Endpoints (this task)
----------------------
-    POST /crypto/presence/heartbeat
+Endpoints (canonical, TASK 81.4)
+--------------------------------
+    POST /markets/presence/heartbeat
         Refresh a session's presence and merge declared kinds.
         Body (optional): {"kinds": ["coins", "charts"]}
         Response (200):  {"status": "success"}
 
-    POST /crypto/presence/leave
+    POST /markets/presence/leave
         Remove a session entirely, or remove specific kinds from it.
         Body (optional): {"kinds": ["coins"]}
         Response (200):  {"status": "success"}
 
-Endpoints (later tasks)
------------------------
-    POST /crypto/market/api/coins              — TASK 77.12
-    POST /crypto/market/api/klines/{symbol}    — TASK 77.13
+    POST /markets/api/coins                    — TASK 77.12
+    POST /markets/api/klines/{symbol}          — TASK 77.13
+
+Backward-compatible aliases (TASK 81.4)
+---------------------------------------
+The legacy paths below are registered as aliases of the canonical
+endpoints above (same handler, same auth, same response shape) and
+remain available until the supervisor removes them:
+
+    POST /crypto/presence/heartbeat            → alias
+    POST /crypto/presence/leave                → alias
+    POST /crypto/market/api/coins              → alias
+    POST /crypto/market/api/klines/{symbol}    → alias
 
 Design
 ------
@@ -605,10 +614,10 @@ def register_routes(
     """
 
     # ----------------------------------------------------------
-    # POST /crypto/presence/heartbeat
+    # POST /markets/presence/heartbeat  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/crypto/presence/heartbeat",
+        "/markets/presence/heartbeat",
         response_class=http_api.JSONResponse,
     )
     async def presence_heartbeat(request: http_api.Request):
@@ -654,11 +663,17 @@ def register_routes(
 
         return _json_success(http_api)
 
+    # Alias (TASK 81.4): legacy path, identical handler/auth/response.
+    http_api.post(
+        "/crypto/presence/heartbeat",
+        response_class=http_api.JSONResponse,
+    )(presence_heartbeat)
+
     # ----------------------------------------------------------
-    # POST /crypto/presence/leave
+    # POST /markets/presence/leave  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/crypto/presence/leave",
+        "/markets/presence/leave",
         response_class=http_api.JSONResponse,
     )
     async def presence_leave(request: http_api.Request):
@@ -703,11 +718,17 @@ def register_routes(
 
         return _json_success(http_api)
 
+    # Alias (TASK 81.4): legacy path, identical handler/auth/response.
+    http_api.post(
+        "/crypto/presence/leave",
+        response_class=http_api.JSONResponse,
+    )(presence_leave)
+
     # ----------------------------------------------------------
-    # POST /crypto/market/api/coins
+    # POST /markets/api/coins  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/crypto/market/api/coins",
+        "/markets/api/coins",
         response_class=http_api.JSONResponse,
     )
     async def market_coins(request: http_api.Request):
@@ -831,11 +852,17 @@ def register_routes(
             status_code=200,
         )
 
+    # Alias (TASK 81.4): legacy path, identical handler/auth/response.
+    http_api.post(
+        "/crypto/market/api/coins",
+        response_class=http_api.JSONResponse,
+    )(market_coins)
+
     # ----------------------------------------------------------
-    # POST /crypto/market/api/klines/{symbol}
+    # POST /markets/api/klines/{symbol}  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/crypto/market/api/klines/{symbol}",
+        "/markets/api/klines/{symbol}",
         response_class=http_api.JSONResponse,
     )
     async def market_klines(request: http_api.Request, symbol: str):
@@ -997,6 +1024,12 @@ def register_routes(
             },
             status_code=200,
         )
+
+    # Alias (TASK 81.4): legacy path, identical handler/auth/response.
+    http_api.post(
+        "/crypto/market/api/klines/{symbol}",
+        response_class=http_api.JSONResponse,
+    )(market_klines)
 
 
 # --------------------------------------------------------------

@@ -17,7 +17,9 @@ Design
       standard pattern for this scale.
 
     • File-based storage. Path defaults to `{app_dir}/keys/crypto_credentials.key`
-      and is overridable via `core_config.get("crypto_providers.credentials_key_path")`.
+      and is overridable via `core_config.get("providers.credentials_key_path")`
+      (TASK 81.4), falling back to the legacy
+      `crypto_providers.credentials_key_path` when the new key is absent.
       The file contains exactly 32 raw bytes (not base64, not JSON).
 
     • Auto-created on first startup. A warning is logged with a clear
@@ -92,13 +94,24 @@ class MasterKeyManager:
         """
         Resolve the key file path from config, substituting
         `{app_dir}`. Falls back to DEFAULT_PATH_TEMPLATE.
+
+        Config keys (TASK 81.4): `providers.credentials_key_path`
+        takes priority; if that key is ABSENT, the legacy
+        `crypto_providers.credentials_key_path` is read. Fallback
+        happens only on absence — an explicit empty value in the new
+        key is honored as-is (and, being empty, keeps the default
+        template, as before).
         """
         template = DEFAULT_PATH_TEMPLATE
         if self._config:
             try:
                 configured = self._config.get(
-                    "crypto_providers.credentials_key_path", None
+                    "providers.credentials_key_path", None
                 )
+                if configured is None:
+                    configured = self._config.get(
+                        "crypto_providers.credentials_key_path", None
+                    )
                 if configured:
                     template = configured
             except Exception:

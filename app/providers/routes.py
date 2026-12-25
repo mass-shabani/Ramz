@@ -1,25 +1,39 @@
 """
 routes — settings UI for providers (account_setting extension).
 
-All endpoints live under `/settings/crypto/providers/`. They are
+Canonical endpoints live under `/settings/providers/` (TASK 81.4).
+The legacy `/settings/crypto/providers/` paths are registered as
+aliases (same handler, same auth, same response shape) and remain
+available until the supervisor removes them. Endpoints are
 discovered by `content-container` in account_setting via the
 `ui.account_setting.sections` extension registered in module.py.
 
-Endpoints
----------
-    POST /settings/crypto/providers/partials/overview
+Endpoints (canonical)
+---------------------
+    POST /settings/providers/partials/overview
         HTML partial: list of configurable providers + per-user status.
         Rendered from templates/partials/overview.html (TASK 78.9).
 
-    POST /settings/crypto/providers/partials/nobitex
+    POST /settings/providers/partials/nobitex
         HTML partial: Nobitex API key + secret form.
         Rendered from templates/partials/nobitex.html (TASK 78.9).
 
-    POST /settings/crypto/providers/save
+    POST /settings/providers/save
         JSON: encrypt and store credentials for one provider.
 
-    POST /settings/crypto/providers/test
+    POST /settings/providers/test
         JSON: verify stored credentials can be decrypted.
+
+    POST /settings/providers/delete
+        JSON: delete all stored credentials for one provider.
+
+Aliases (legacy, TASK 81.4)
+---------------------------
+    POST /settings/crypto/providers/partials/overview  → alias
+    POST /settings/crypto/providers/partials/nobitex   → alias
+    POST /settings/crypto/providers/save               → alias
+    POST /settings/crypto/providers/test               → alias
+    POST /settings/crypto/providers/delete             → alias
 
 Auth
 ----
@@ -63,7 +77,7 @@ CONFIGURABLE_PROVIDERS = [
             "already available without credentials."
         ),
         "credential_fields": ["api_key", "api_secret"],
-        "endpoint": "/settings/crypto/providers/partials/nobitex",
+        "endpoint": "/settings/providers/partials/nobitex",
     },
 ]
 
@@ -339,10 +353,10 @@ def register_routes(
     """
 
     # ----------------------------------------------------------
-    # POST /settings/crypto/providers/partials/overview
+    # POST /settings/providers/partials/overview  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/settings/crypto/providers/partials/overview",
+        "/settings/providers/partials/overview",
         response_class=http_api.HTMLResponse,
     )
     async def partials_overview(request: http_api.Request):
@@ -413,10 +427,10 @@ def register_routes(
         return http_api.HTMLResponse(content=html)
 
     # ----------------------------------------------------------
-    # POST /settings/crypto/providers/partials/nobitex
+    # POST /settings/providers/partials/nobitex  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/settings/crypto/providers/partials/nobitex",
+        "/settings/providers/partials/nobitex",
         response_class=http_api.HTMLResponse,
     )
     async def partials_nobitex(request: http_api.Request):
@@ -487,10 +501,10 @@ def register_routes(
         return http_api.HTMLResponse(content=html)
 
     # ----------------------------------------------------------
-    # POST /settings/crypto/providers/save
+    # POST /settings/providers/save  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/settings/crypto/providers/save",
+        "/settings/providers/save",
         response_class=http_api.JSONResponse,
     )
     async def save_credentials(request: http_api.Request):
@@ -638,17 +652,17 @@ def register_routes(
                 # reload endpoint is provider-specific, so the client
                 # cannot infer it from the active nav item.
                 "reload_endpoint": (
-                    f"/settings/crypto/providers/partials/{provider_id}"
+                    f"/settings/providers/partials/{provider_id}"
                 ),
             },
             status_code=200,
         )
 
     # ----------------------------------------------------------
-    # POST /settings/crypto/providers/test
+    # POST /settings/providers/test  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/settings/crypto/providers/test",
+        "/settings/providers/test",
         response_class=http_api.JSONResponse,
     )
     async def test_credentials(request: http_api.Request):
@@ -766,10 +780,10 @@ def register_routes(
         )
 
     # ----------------------------------------------------------
-    # POST /settings/crypto/providers/delete
+    # POST /settings/providers/delete  (canonical)
     # ----------------------------------------------------------
     @http_api.post(
-        "/settings/crypto/providers/delete",
+        "/settings/providers/delete",
         response_class=http_api.JSONResponse,
     )
     async def delete_credentials(request: http_api.Request):
@@ -787,7 +801,7 @@ def register_routes(
                 "status": "success",
                 "message": "Credentials for nobitex have been deleted.",
                 "reload_endpoint":
-                    "/settings/crypto/providers/partials/nobitex"
+                    "/settings/providers/partials/nobitex"
             }
 
         Idempotent: returns success even if no credentials were
@@ -903,12 +917,41 @@ def register_routes(
                     f"deleted."
                 ),
                 "reload_endpoint": (
-                    f"/settings/crypto/providers/partials/"
+                    f"/settings/providers/partials/"
                     f"{provider_id}"
                 ),
             },
             status_code=200,
         )
+
+    # ----------------------------------------------------------
+    # Legacy aliases (TASK 81.4)
+    # ----------------------------------------------------------
+    # The old /settings/crypto/providers/* paths are kept as
+    # aliases of the canonical routes above: identical handlers,
+    # identical auth (`crypto.credentials.manage` grant + session),
+    # identical password confirmation and response shapes. They
+    # remain available until the supervisor removes them.
+    http_api.post(
+        "/settings/crypto/providers/partials/overview",
+        response_class=http_api.HTMLResponse,
+    )(partials_overview)
+    http_api.post(
+        "/settings/crypto/providers/partials/nobitex",
+        response_class=http_api.HTMLResponse,
+    )(partials_nobitex)
+    http_api.post(
+        "/settings/crypto/providers/save",
+        response_class=http_api.JSONResponse,
+    )(save_credentials)
+    http_api.post(
+        "/settings/crypto/providers/test",
+        response_class=http_api.JSONResponse,
+    )(test_credentials)
+    http_api.post(
+        "/settings/crypto/providers/delete",
+        response_class=http_api.JSONResponse,
+    )(delete_credentials)
 
 
 __all__ = ["register_routes", "CONFIGURABLE_PROVIDERS"]
