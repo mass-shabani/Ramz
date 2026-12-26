@@ -2,10 +2,9 @@
 routes — settings UI for providers (account_setting extension).
 
 Canonical endpoints live under `/settings/providers/` (TASK 81.4).
-The legacy `/settings/crypto/providers/` paths are registered as
-aliases (same handler, same auth, same response shape) and remain
-available until the supervisor removes them. Endpoints are
-discovered by `content-container` in account_setting via the
+Legacy crypto-namespaced provider settings aliases were removed; only
+the canonical paths remain. Endpoints are discovered by
+`content-container` in account_setting via the
 `ui.account_setting.sections` extension registered in module.py.
 
 Endpoints (canonical)
@@ -26,14 +25,6 @@ Endpoints (canonical)
 
     POST /settings/providers/delete
         JSON: delete all stored credentials for one provider.
-
-Aliases (legacy, TASK 81.4)
----------------------------
-    POST /settings/crypto/providers/partials/overview  → alias
-    POST /settings/crypto/providers/partials/nobitex   → alias
-    POST /settings/crypto/providers/save               → alias
-    POST /settings/crypto/providers/test               → alias
-    POST /settings/crypto/providers/delete             → alias
 
 Auth
 ----
@@ -923,35 +914,6 @@ def register_routes(
             },
             status_code=200,
         )
-
-    # ----------------------------------------------------------
-    # Legacy aliases (TASK 81.4)
-    # ----------------------------------------------------------
-    # The old /settings/crypto/providers/* paths are kept as
-    # aliases of the canonical routes above: identical handlers,
-    # identical auth (`crypto.credentials.manage` grant + session),
-    # identical password confirmation and response shapes. They
-    # remain available until the supervisor removes them.
-    http_api.post(
-        "/settings/crypto/providers/partials/overview",
-        response_class=http_api.HTMLResponse,
-    )(partials_overview)
-    http_api.post(
-        "/settings/crypto/providers/partials/nobitex",
-        response_class=http_api.HTMLResponse,
-    )(partials_nobitex)
-    http_api.post(
-        "/settings/crypto/providers/save",
-        response_class=http_api.JSONResponse,
-    )(save_credentials)
-    http_api.post(
-        "/settings/crypto/providers/test",
-        response_class=http_api.JSONResponse,
-    )(test_credentials)
-    http_api.post(
-        "/settings/crypto/providers/delete",
-        response_class=http_api.JSONResponse,
-    )(delete_credentials)
 
 
 __all__ = ["register_routes", "CONFIGURABLE_PROVIDERS"]

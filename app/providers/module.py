@@ -494,8 +494,8 @@ class ProvidersModule(IModule):
                 registered = component_service.register_extension(
                     point="ui.account_setting.sections",
                     data={
-                        "id":       "crypto-providers",
-                        "label":    "Crypto Connections",
+                        "id":       "market-providers",
+                        "label":    "Market Connections",
                         "endpoint": (
                             "/settings/providers/partials/"
                             "overview"
@@ -511,13 +511,13 @@ class ProvidersModule(IModule):
                 if logger:
                     if registered:
                         logger.log(
-                            "Crypto Connections extension registered "
+                            "Market Connections extension registered "
                             "in account_setting sidebar",
                             tag="providers",
                         )
                     else:
                         logger.log(
-                            "Crypto Connections extension NOT "
+                            "Market Connections extension NOT "
                             "registered (unknown extension point)",
                             level="WARNING", tag="providers",
                         )
