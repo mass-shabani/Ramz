@@ -3,7 +3,7 @@
   "version": "1.3.0",
   "enabled": true,
   "entrypoint": "ProvidersModule",
-  "description": "Crypto market data providers (Nobitex, CoinGecko, FX). Implements the BaseMarketProvider interface from markets, holds encrypted per-user credentials, and registers a settings section in account_setting.",
+  "description": "Market data providers (Nobitex, CoinGecko, FX). Implements the BaseMarketProvider interface from markets, holds encrypted per-user credentials, and registers a settings section in account_setting.",
   "requires": [
     "core_logger",
     "core_config",

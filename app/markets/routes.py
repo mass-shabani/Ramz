@@ -56,7 +56,7 @@ Failures use proper HTTP status codes:
 """
 from typing import Any, Optional
 
-from .market_service.api import CryptoMarketService
+from .market_service.api import MarketsService
 
 
 # Maximum kinds accepted in one request. Prevents memory abuse from a
@@ -605,7 +605,7 @@ def _serialize_kline(k) -> dict:
 # --------------------------------------------------------------
 def register_routes(
     http_api: Any,
-    service: CryptoMarketService,
+    service: MarketsService,
     db_service: Any,
     logger: Any,
 ) -> None:

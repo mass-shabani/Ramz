@@ -1,19 +1,19 @@
 """
 markets Module
 
-Core crypto market data layer for the Ramz application.
+Core market data layer for the Ramz application.
 
 This module has NO UI. It exposes:
 
     • `markets_service`           — public API for consumers
-                                          (CryptoMarketService)
+                                          (MarketsService)
     • `markets_symbol_map_repository`    — symbol map for providers
                                           (used by providers)
 
 Internal structure:
     market_data/       — provider interface, registry, aggregator,
                          presence, poller, types
-    market_service/    — public API (CryptoMarketService)
+    market_service/    — public API (MarketsService)
     repositories/      — DB access (symbol map, future price history)
 
 Startup sequence
@@ -21,7 +21,7 @@ Startup sequence
 1. `start()`:
    • Instantiate ProviderRegistry, PresenceRegistry, Aggregator,
      MarketPoller, SymbolMapRepository.
-   • Create CryptoMarketService.
+   • Create MarketsService.
    • Register both `markets_service` and
      `markets_symbol_map_repository` in `context.services`.
    • Register a hook on ON_ALL_MODULES_STARTED that:
@@ -59,7 +59,7 @@ from .market_data.registry import ProviderRegistry
 from .market_data.presence import PresenceRegistry
 from .market_data.aggregator import Aggregator
 from .market_data.poller import MarketPoller
-from .market_service.api import CryptoMarketService
+from .market_service.api import MarketsService
 from .repositories.symbol_map_repository import SymbolMapRepository
 from .routes import register_routes
 
@@ -69,7 +69,7 @@ class MarketsModule(IModule):
     markets module — data layer only, no UI.
 
     Provides:
-        markets_service           (CryptoMarketService)
+        markets_service           (MarketsService)
         markets_symbol_map_repository    (SymbolMapRepository)
     """
 
@@ -79,7 +79,7 @@ class MarketsModule(IModule):
         self._presence:    PresenceRegistry          = None
         self._aggregator:  Aggregator                = None
         self._poller:      MarketPoller              = None
-        self._service:     CryptoMarketService       = None
+        self._service:     MarketsService       = None
         self._symbol_repo: SymbolMapRepository       = None
 
         # Guard against stop() arriving before ON_ALL_MODULES_STARTED
@@ -139,7 +139,7 @@ class MarketsModule(IModule):
         )
 
         # --- Create and register public service ------------
-        self._service = CryptoMarketService(
+        self._service = MarketsService(
             registry=self._registry,
             presence=self._presence,
             aggregator=self._aggregator,

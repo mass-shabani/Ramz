@@ -1,9 +1,9 @@
 """
 api — public service API of the markets module.
 
-`CryptoMarketService` is the single entry point that consuming modules
+`MarketsService` is the single entry point that consuming modules
 (`crypto_coins`, `crypto_charts`, future `crypto_trading`, `crypto_analysis`)
-use to read crypto market data.
+use to read market data.
 
 Design
 ------
@@ -59,9 +59,9 @@ from ..market_data.interfaces import (
 from ..market_data.types import CoinData
 
 
-class CryptoMarketService:
+class MarketsService:
     """
-    Public API for crypto market data.
+    Public API for market data.
 
     See module docstring for the overall contract and design rationale.
     """
@@ -303,10 +303,10 @@ class CryptoMarketService:
 
     def __repr__(self) -> str:
         return (
-            f"CryptoMarketService("
+            f"MarketsService("
             f"providers={self._registry.count()}, "
             f"coins={len(self._poller.latest_coins())})"
         )
 
 
-__all__ = ["CryptoMarketService"]
+__all__ = ["MarketsService"]

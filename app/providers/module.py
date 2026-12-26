@@ -1,7 +1,7 @@
 """
 providers Module
 
-Holds concrete crypto data providers and the encrypted per-user
+Holds concrete market data providers and the encrypted per-user
 credential store for those providers.
 
 This module has NO page UI. It exposes:
