@@ -1,6 +1,6 @@
 {
   "name": "providers",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "enabled": true,
   "entrypoint": "ProvidersModule",
   "description": "Market data providers (Nobitex, CoinGecko, FX). Implements the BaseMarketProvider interface from markets, holds encrypted per-user credentials, and registers a settings section in account_setting.",
