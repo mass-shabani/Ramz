@@ -1,5 +1,12 @@
 # Ramz — سند وضعیت پروژه و نقشه راه
 
+> **یادداشت وضعیت (Phase 81.12):** این سند یک رکورد تاریخ‌دار است و عمداً بازنویسی نشده است.
+> نام ماژول‌ها، کلیدهای سرویس و مسیرهای API در آن از نام‌های پیش از Phase 81 استفاده می‌کنند
+> (`crypto_market`، `crypto_providers`، `crypto-providers`، مسیرهای legacy).
+> نام‌های canonical فعلی: ماژول `markets` با سرویس `markets_service`؛
+> ماژول `providers` با سرویس `providers_credentials_service`؛
+> بخش تنظیمات `market-providers` با endpoint `/settings/providers/partials/...`.
+
 > **نسخهٔ سند:** v2.0
 > **تاریخ:** 2026-12-07
 > **تغییرات نسبت به v1.2:**

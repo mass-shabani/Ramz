@@ -198,9 +198,9 @@ Entry shape:
 
 ```python
 {
-    "id":       "crypto-providers",                                  # required; used in URL and data-section
-    "label":    "Crypto Connections",                                # required
-    "endpoint": "/settings/crypto/providers/partials/overview",      # required; content-container fetches this
+    "id":       "market-providers",                                  # required; used in URL and data-section
+    "label":    "Market Connections",                                # required
+    "endpoint": "/settings/providers/partials/overview",             # required; content-container fetches this
     "icon":     "<svg>...</svg>",                                    # optional; raw HTML (|safe)
     "order":    10,                                                   # optional; informational
 }
@@ -211,15 +211,15 @@ The `endpoint` field is passed through to the existing
 be any path on the same origin (including routes served by another
 module). `settings.html`'s existing JavaScript handles both internal
 (`/settings/account/partials/...`) and external
-(`/settings/crypto/providers/partials/...`) endpoints without changes.
+(`/settings/providers/partials/...`) endpoints without changes.
 
 **Note on URL state:** because `settings_view` in
 `account_setting/routes.py` only knows the built-in
 `PARTIAL_TEMPLATES` sections (`personal`, `contact`, `password`,
 `twofa`, `subscription`, `banking`, `sessions`, `danger`), reloading
-the page with `?section=crypto-providers` currently falls back to
+the page with `?section=market-providers` currently falls back to
 `personal`. This is a known limitation to be addressed when the first
-consumer module (crypto_providers) lands — either by extending
+consumer module (providers) lands — either by extending
 `VALID_SECTIONS` dynamically from `ui_extensions`, or by adding an
 opt-in partial passthrough for external endpoints.
 

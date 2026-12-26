@@ -3,7 +3,7 @@
 > Reference documentation for the `crypto_coins` module.
 >
 > **Module version:** 1.3.0 (post Phase-3 completion)
-> **Related modules:** `crypto_market` (data), `crypto_providers` (providers), `user_panel` (routing)
+> **Related modules:** `markets` (data), `providers` (providers), `user_panel` (routing)
 > **Last phase:** Phase 3 — Markets enhancement (TASKs 79.1 → 79.13)
 
 ---
@@ -17,15 +17,16 @@
 - The **Coin picker** (sidebar / icon dropdown): a searchable list of every coin the user can open.
 - The **Dashboard widget** (top-coins): a compact 5-row summary for `/panel`.
 - The **Coin Settings** section under `/settings/account` (favorites, display currency, rows per page).
-- **Presence heartbeat** that keeps `crypto_market`'s poller alive while a coins page is open.
+- **Presence heartbeat** that keeps `markets`'s poller alive while a coins page is open.
 
-`crypto_coins` does **not** fetch from external APIs directly. All data comes from `crypto_market_service` (which owns the poller and aggregator). It also does **not** own any credentials — those live in `crypto_providers`.
+`crypto_coins` does **not** fetch from external APIs directly. All data comes from `markets_service` (which owns the poller and aggregator). It also does **not** own any credentials — those live in `providers`.
 
 ### Dependencies (`manifest.requires`)
 
 ```
 core_logger, core_config, http_api, template_service,
-component_service, app_db_service, crypto_market_service
+component_service, app_db_service, markets_service,
+asset_service, inject_service
 ```
 
 ### Public services (`manifest.provides`)
@@ -67,7 +68,7 @@ All endpoints live in `app/crypto_coins/routes.py`, inside `register_routes()`. 
 | `has_data()` | True if at least one poll cycle completed |
 | `info()` | Dict summary for introspection |
 
-`CoinsService` is a thin passthrough over `crypto_market_service` — it has no user-grant logic (that lives in routes) and does not serialize.
+`CoinsService` is a thin passthrough over `markets_service` — it has no user-grant logic (that lives in routes) and does not serialize.
 
 ---
 
@@ -75,14 +76,14 @@ All endpoints live in `app/crypto_coins/routes.py`, inside `register_routes()`. 
 
 ```
                         ┌──────────────────────┐
-                        │  crypto_providers    │
+                        │  providers           │
                         │  (Nobitex, CoinGecko,│
                         │   FX)                │
                         └──────────┬───────────┘
                                    │ ProviderCoin rows
                                    ▼
                         ┌──────────────────────┐
-                        │  crypto_market       │
+                        │  markets             │
                         │  - poller (10s)      │
                         │  - aggregator        │
                         │  - presence registry │
@@ -90,7 +91,7 @@ All endpoints live in `app/crypto_coins/routes.py`, inside `register_routes()`. 
                                    │ CoinData objects
                                    ▼
                         ┌──────────────────────┐
-                        │  crypto_market_service│
+                        │  markets_service     │
                         └──────────┬───────────┘
                                    │ get_coins()
                                    ▼
@@ -146,7 +147,7 @@ Only one entry is active at a time (single-column sort — FIX-4), but the schem
 
 ## 5. Spread computation
 
-Spread is the *percent difference* between providers of the same coin. It is computed in `crypto_market` (aggregator) and **serialized** by `crypto_coins`.
+Spread is the *percent difference* between providers of the same coin. It is computed in `markets` (aggregator) and **serialized** by `crypto_coins`.
 
 ### 5.1. Market-implied FX
 
@@ -290,7 +291,7 @@ if not await db_service.has_access(user_id, "crypto.coins.view"):
 
 ## 9. Known limitations
 
-- **Presence is in-memory** (`crypto_market`'s `PresenceRegistry`, TTL 90s). Works for single-worker. Multi-worker deployment would need Redis.
+- **Presence is in-memory** (`markets`'s `PresenceRegistry`, TTL 90s). Works for single-worker. Multi-worker deployment would need Redis.
 - **Poll interval 10s** — fine for list, not for real-time (that's `crypto_charts`'s problem).
 - **Spread uses reference-implied or fx conversions** — for pairs where the market has no clean cross-coin rate, the fx fallback may be stale.
 - **Picker payload ~30KB** (287+ coins, no pagination). Adding more providers or coins will eventually need pagination or lazy filter.
@@ -304,8 +305,8 @@ if not await db_service.has_access(user_id, "crypto.coins.view"):
 
 | Module | Relationship |
 |--------|--------------|
-| `crypto_market` | Data source. `CoinsService` wraps `crypto_market_service`. Owns the poller and aggregator; handles presence, spread computation, FX derivation. |
-| `crypto_providers` | Provider implementations (Nobitex, CoinGecko, FX) and credential storage. Feeds `crypto_market`'s poller. |
+| `markets` | Data source. `CoinsService` wraps `markets_service`. Owns the poller and aggregator; handles presence, spread computation, FX derivation. |
+| `providers` | Provider implementations (Nobitex, CoinGecko, FX) and credential storage. Feeds `markets`'s poller. |
 | `user_panel` | Owns the sidebar, `?section=` routing, and the `content-container`. `panel_layout.html` wires `ramz:load-content`, `popstate`, and `ramz:content-loaded` listeners. |
 | `ui_components` | `content-container`, `ramz-table`, `ramz-card`, `ramz-menu-item`, `ramz-dialog`, etc. `crypto_coins` depends on these for rendering. |
 | `account_setting` | Hosts the "Crypto Settings" group where `Coin Settings` lives (via `ui.account_setting.sections` extension). |

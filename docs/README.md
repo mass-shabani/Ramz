@@ -51,7 +51,7 @@ no React).
 - **Last-opened memory** — per-user preference; opening `?section=coin` without a canonical resolves to last-opened coin (or first from picker).
 - **AJAX navigation** — Markets ↔ Detail ↔ Sidebar all via `content-container` (no full reloads), URL sync via `history.pushState` + `popstate`, sidebar active state always matches URL.
 - **Spread computation** — pair-wise between distinct providers, market-implied FX (median of cross-coin USD↔RLS rates), fallback chain (provider-implied → peg → external fx).
-- **CoinsService** — public API wrapping `crypto_market_service`: `get_coins`, `get_coin`, `refresh_now`, `has_data`.
+- **CoinsService** — public API wrapping `markets_service`: `get_coins`, `get_coin`, `refresh_now`, `has_data`.
 - **Preferences** (namespace `coins` in `crypto_user_preference`): `favorites`, `display_currency`, `rows_per_page`, `tab`, `sort_state`, `last_opened`.
 - **Access control** — `crypto.coins.view` (all authenticated roles), `crypto.coins.favorite` (favorite toggle, settings, Coin Settings section).
 
