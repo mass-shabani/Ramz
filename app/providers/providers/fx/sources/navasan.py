@@ -21,7 +21,7 @@ To enable the real integration, the following must be implemented:
 
 Config keys (already wired through module.py):
 
-    "crypto_providers": {
+    "providers": {
       "fx": {
         "source": "navasan",
         "cache_ttl": 60.0,

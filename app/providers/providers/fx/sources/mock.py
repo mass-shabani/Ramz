@@ -1,11 +1,11 @@
 """
 mock — static FX rates read from configuration.
 
-This source is the default in `crypto_providers.fx.source` because it
+This source is the default in `providers.fx.source` because it
 allows end-to-end testing without any external API. Configure rates
-under `crypto_providers.fx.sources.mock.*`:
+under `providers.fx.sources.mock.*`:
 
-    "crypto_providers": {
+    "providers": {
       "fx": {
         "sources": {
           "mock": {

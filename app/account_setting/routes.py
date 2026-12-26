@@ -234,7 +234,7 @@ def register_routes(
         # TASK 79.7.4a — Group extension sections for the sidebar.
         # Items without an explicit `group` fall back to
         # "Connected Services" so existing registrations (e.g.
-        # crypto_providers) keep their current placement without any
+        # providers) keep their current placement without any
         # change on their side. Insertion order is preserved within
         # each group.
         try:

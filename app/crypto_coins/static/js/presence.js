@@ -3,7 +3,7 @@
  *
  * Purpose
  * -------
- *   The crypto_market poller is conditional on
+ *   The markets poller is conditional on
  *   presence.active_count() > 0. Without heartbeat from an active
  *   UI, no provider API is called. This script keeps the poller
  *   alive while the user is on a coins partial, and releases

@@ -24,9 +24,9 @@ Available sources:
                           is configured
 
 Source selection and per-source configuration live under the
-`crypto_providers.fx.*` namespace in app_settings.json:
+`providers.fx.*` namespace in app_settings.json:
 
-    "crypto_providers": {
+    "providers": {
       "fx": {
         "source":    "mock",       // "mock" | "navasan"
         "cache_ttl": 60.0,

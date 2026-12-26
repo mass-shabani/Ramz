@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS bank_card (
 -- =====================================================
 -- 8. CRYPTO
 -- =====================================================
--- Crypto tables live in the crypto_market / crypto_providers /
+-- Market and crypto tables live in the markets / providers /
 -- crypto_coins / crypto_charts modules, not in db_manager.
 -- Repositories for these tables are co-located with the owning module.
 
