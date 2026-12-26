@@ -52,11 +52,11 @@ poller begins fetching when a UI session is active (or when
 
 Deployment notes
 ----------------
-Enabling providers without markets is rejected by
-Massir's check_requirements (providers declares
-markets_symbol_map_repository, provided by markets). Enabling
-markets without providers is valid — discovery finds
-zero providers, as observed in phase 1 logs.
+Enabling providers without markets is valid — providers does not
+require any markets service (the former markets-service requirement
+was removed in TASK 81.11). Markets discovers providers at
+ON_ALL_MODULES_STARTED regardless of start order. Enabling markets
+without providers is also valid — discovery finds zero providers.
 """
 from pathlib import Path
 
@@ -67,32 +67,23 @@ from .repositories.credential_repository import CredentialRepository
 from .services import CredentialService
 
 
-def _config_get(config, new_key: str, old_key: str, default=None):
+def _config_get(config, key: str, default=None):
     """
-    Config lookup with legacy-key fallback (TASK 81.4).
+    Config lookup (TASK 81.11).
 
     Contract:
-      1. `new_key` (providers.*) wins when present.
-      2. If `new_key` is ABSENT, `old_key` (crypto_providers.*) is
-         read instead.
-      3. If both are absent, `default` is returned.
-
-    Fallback happens ONLY on key absence — an explicit value (including
-    an explicit empty string) in `new_key` is used as-is and never
-    falls through to `old_key`. Callers apply their own coercion /
-    defaulting to the returned value, exactly as before.
+      1. `key` (providers.*) is read when present.
+      2. If the key is ABSENT (or the lookup fails), `default` is
+         returned.
+      3. An explicit value — including an explicit empty string — is
+         returned as-is; callers apply their own coercion/defaulting.
     """
     if not config:
         return default
     try:
-        value = config.get(new_key, None)
+        value = config.get(key, None)
     except Exception:
         value = None
-    if value is None:
-        try:
-            value = config.get(old_key, None)
-        except Exception:
-            value = None
     if value is None:
         return default
     return value
@@ -342,19 +333,19 @@ class ProvidersModule(IModule):
                 source_name = "mock"
                 cache_ttl = 60.0
                 if config:
-                    source_name = str(
-                        _config_get(
-                            config,
-                            "providers.fx.source",
-                            "crypto_providers.fx.source",
-                        ) or "mock"
-                    ).strip().lower()
+                    raw_source = _config_get(
+                        config, "providers.fx.source"
+                    )
+                    source_name = (
+                        str(raw_source).strip().lower()
+                        if raw_source is not None else "mock"
+                    )
+                    if not source_name:
+                        # Explicit empty/whitespace → default source.
+                        source_name = "mock"
                     try:
                         cache_ttl = float(_config_get(
-                            config,
-                            "providers.fx.cache_ttl",
-                            "crypto_providers.fx.cache_ttl",
-                            60.0,
+                            config, "providers.fx.cache_ttl", 60.0
                         ))
                     except (TypeError, ValueError):
                         cache_ttl = 60.0
@@ -366,13 +357,11 @@ class ProvidersModule(IModule):
                         api_key = str(_config_get(
                             config,
                             "providers.fx.sources.navasan.api_key",
-                            "crypto_providers.fx.sources.navasan.api_key",
                         ) or "")
                         try:
                             nav_timeout = float(_config_get(
                                 config,
                                 "providers.fx.sources.navasan.timeout",
-                                "crypto_providers.fx.sources.navasan.timeout",
                                 7.0,
                             ))
                         except (TypeError, ValueError):
@@ -386,19 +375,11 @@ class ProvidersModule(IModule):
                     # Default: mock
                     mock_rates: dict = {}
                     if config:
-                        for ccy, new_key, old_key in (
-                            (
-                                "USD",
-                                "providers.fx.sources.mock.usd_rls",
-                                "crypto_providers.fx.sources.mock.usd_rls",
-                            ),
-                            (
-                                "EUR",
-                                "providers.fx.sources.mock.eur_rls",
-                                "crypto_providers.fx.sources.mock.eur_rls",
-                            ),
+                        for ccy, key in (
+                            ("USD", "providers.fx.sources.mock.usd_rls"),
+                            ("EUR", "providers.fx.sources.mock.eur_rls"),
                         ):
-                            value = _config_get(config, new_key, old_key)
+                            value = _config_get(config, key)
                             if value is not None:
                                 mock_rates[ccy] = value
                     fx_source = MockFxSource(

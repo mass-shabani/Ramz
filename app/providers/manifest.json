@@ -9,7 +9,6 @@
     "core_config",
     "database_service",
     "encryption_api",
-    "markets_symbol_map_repository",
     "http_api",
     "template_service",
     "inject_service",
