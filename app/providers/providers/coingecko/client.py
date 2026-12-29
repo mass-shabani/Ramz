@@ -21,6 +21,14 @@ CoinGecko does not require a specific User-Agent, but identifying
 ourselves is good practice for their infrastructure team. Same
 convention as Nobitex: `TraderBot/ramz-1.0`.
 """
+# [81.16-DIAG] Temporary diagnostic imports (TASK 81.16) —
+# remove together with _diagnose_connect_error during cleanup.
+import asyncio
+import os
+import socket
+import ssl
+from urllib.parse import urlparse
+# ------ End of [81.16-DIAG]
 from typing import Optional
 
 import httpx
@@ -72,6 +80,11 @@ class CoinGeckoClient:
         self._per_page = int(per_page)
         self._logger = logger
         self._client: Optional[httpx.AsyncClient] = None
+        # [81.16-DIAG] Temporary diagnostic counter (TASK 81.16):
+        # consecutive transport failures since the last response
+        # that reached the server. Remove with _diagnose_connect_error.
+        self._diag_consecutive_failures = 0
+        # ------ End of [81.16-DIAG]
 
     # ----------------------------------------------------------
     # Lifecycle
@@ -149,6 +162,10 @@ class CoinGeckoClient:
                 f"get_markets timeout: {type(exc).__name__}: {detail}",
                 level="WARNING",
             )
+            # [81.16-DIAG] temporary diagnostic hook (TASK 81.16).
+            self._diag_consecutive_failures += 1
+            await self._diagnose_connect_error(exc)
+            # ------ End of [81.16-DIAG]
             return None
         except httpx.RequestError as exc:
             # TASK 79.9.1-DIAG — see nobitex/client.py for rationale.
@@ -162,6 +179,10 @@ class CoinGeckoClient:
                 f"get_markets request error: {type(exc).__name__}: {detail}{cause_detail}",
                 level="ERROR",
             )
+            # [81.16-DIAG] temporary diagnostic hook (TASK 81.16).
+            self._diag_consecutive_failures += 1
+            await self._diagnose_connect_error(exc)
+            # ------ End of [81.16-DIAG]
             return None
         except Exception as exc:
             # TASK 79.9.1-DIAG — see nobitex/client.py for rationale.
@@ -176,6 +197,11 @@ class CoinGeckoClient:
                 level="ERROR",
             )
             return None
+
+        # [81.16-DIAG] Transport reached the server — clear the
+        # temporary TASK 81.16 consecutive-failure counter.
+        self._diag_consecutive_failures = 0
+        # ------ End of [81.16-DIAG]
 
         if response.status_code != 200:
             self._log(
@@ -221,6 +247,153 @@ class CoinGeckoClient:
                 if self._rate_limiter else None
             ),
         }
+
+    # ----------------------------------------------------------
+    # [81.16-DIAG] TASK 81.16 — temporary root-cause diagnostics.
+    # Everything in this section (imports, counter, hooks, this
+    # function) is to be removed together once the root cause of
+    # the network-drop bug is confirmed.
+    # ----------------------------------------------------------
+    async def _diagnose_connect_error(self, exc: BaseException) -> None:
+        """
+        Temporary diagnostic instrumentation (TASK 81.16).
+
+        Runs only when a request raises httpx.TimeoutException or
+        httpx.RequestError. Probes machine-level state — DNS, TCP,
+        TLS handshake, proxy env vars, and the httpx connection
+        pool — and logs everything under the `[DIAG]` prefix so the
+        next network outage can be attributed to app transport vs
+        OS network state. Fully defensive: a probe failure is logged
+        and swallowed; this method must never raise or stall the
+        poll cycle beyond its per-probe timeouts. Remove after the
+        root cause is confirmed.
+        """
+        # --- exception chain (httpx wraps httpcore; walk __cause__) ---
+        chain: list[str] = []
+        cur: Optional[BaseException] = exc
+        seen: set[int] = set()
+        while cur is not None and id(cur) not in seen:
+            seen.add(id(cur))
+            chain.append(
+                f"{type(cur).__name__}({str(cur).strip() or repr(cur)})"
+            )
+            cur = cur.__cause__ or cur.__context__
+        self._log(
+            f"[DIAG] {self.__class__.__name__} transport failure "
+            f"(consecutive_failures="
+            f"{self._diag_consecutive_failures}, "
+            f"client_closed={getattr(self._client, 'is_closed', None)}): "
+            f"{' <- '.join(chain)}",
+            level="WARNING",
+        )
+        try:
+            parsed = urlparse(self.BASE_URL)
+            host, port = parsed.hostname or "", parsed.port or 443
+        except Exception:
+            host, port = "", 443
+        if not host:
+            return
+
+        # --- DNS ---
+        try:
+            infos = await asyncio.wait_for(
+                asyncio.to_thread(
+                    socket.getaddrinfo, host, port,
+                    proto=socket.IPPROTO_TCP,
+                ),
+                timeout=3.0,
+            )
+            addrs = sorted({info[4][0] for info in infos})
+            self._log(f"[DIAG] DNS {host}:{port} OK -> {addrs}", level="INFO")
+        except Exception as probe_exc:
+            self._log(
+                f"[DIAG] DNS {host}:{port} FAILED: "
+                f"{type(probe_exc).__name__}: {probe_exc}",
+                level="WARNING",
+            )
+
+        # --- TCP ---
+        try:
+            _reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port), timeout=2.0
+            )
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except Exception:
+                pass
+            self._log(f"[DIAG] TCP {host}:{port} OK", level="INFO")
+        except Exception as probe_exc:
+            self._log(
+                f"[DIAG] TCP {host}:{port} FAILED: "
+                f"{type(probe_exc).__name__}: {probe_exc}",
+                level="WARNING",
+            )
+
+        # --- TLS handshake ---
+        try:
+            _reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(
+                    host, port, ssl=ssl.create_default_context()
+                ),
+                timeout=3.0,
+            )
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except Exception:
+                pass
+            self._log(f"[DIAG] TLS {host}:{port} handshake OK", level="INFO")
+        except Exception as probe_exc:
+            self._log(
+                f"[DIAG] TLS {host}:{port} FAILED: "
+                f"{type(probe_exc).__name__}: {probe_exc}",
+                level="WARNING",
+            )
+
+        # --- proxy env (httpx trust_env picks these up) ---
+        try:
+            bits = []
+            for key in ("HTTP_PROXY", "HTTPS_PROXY",
+                        "http_proxy", "https_proxy", "NO_PROXY"):
+                val = os.environ.get(key)
+                bits.append(
+                    f"{key}={self._mask_proxy(val) if val else '<unset>'}"
+                )
+            self._log(f"[DIAG] proxy env: {', '.join(bits)}", level="INFO")
+        except Exception as probe_exc:
+            self._log(
+                f"[DIAG] proxy env probe failed: {probe_exc}", level="WARNING"
+            )
+
+        # --- connection pool state (best effort, private internals) ---
+        try:
+            pool = self._client._transport._pool  # type: ignore[attr-defined]
+            conns = list(getattr(pool, "_connections", []) or [])
+            idle = sum(1 for c in conns if c.is_idle())
+            closed = sum(1 for c in conns if c.is_closed())
+            self._log(
+                f"[DIAG] pool: {len(conns)} connections "
+                f"(idle={idle}, closed={closed})",
+                level="INFO",
+            )
+        except Exception as probe_exc:
+            self._log(
+                f"[DIAG] pool introspection unavailable: {probe_exc}",
+                level="INFO",
+            )
+
+    @staticmethod
+    def _mask_proxy(value: str) -> str:
+        """Mask credentials in a proxy URL, keeping scheme://host:port."""
+        try:
+            parsed = urlparse(value)
+            if parsed.hostname:
+                return f"{parsed.scheme}://{parsed.hostname}:{parsed.port or ''}".rstrip(":")
+            return "<unparsable>"
+        except Exception:
+            return "<unparsable>"
+    # ------ End of [81.16-DIAG]
 
     # ----------------------------------------------------------
     # Internal
