@@ -29,7 +29,6 @@ VIEW_TEMPLATES = {
     # "markets":     "partials/markets-content.html",
     # "portfolio":   "partials/portfolio-content.html",
     # "alerts":      "partials/alerts-content.html",
-    # "settings":    "partials/settings-content.html",
 }
 
 
@@ -267,7 +266,6 @@ def register_routes(
             "predictions": "/panel/predictions",
             "portfolio":   "/panel/portfolio",
             "alerts":      "/panel/alerts",
-            "settings":    "/panel/settings",
             # TASK 79.11.1 — "coin" is special: it requires a
             # `canonical` query param, so the full endpoint URL is
             # resolved per-request below instead of from this map.
